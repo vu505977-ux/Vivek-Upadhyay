@@ -1,0 +1,3110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Paradise AI – Smart Shop Management & Inventory System</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- html5-qrcode for real camera barcode scanning -->
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <!-- SheetJS for Excel/CSV Import & Export -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            navy: {
+              950: '#070F1E',
+              900: '#0B192C',
+              800: '#132743',
+              700: '#1E3A5F'
+            },
+            emerald: {
+              500: '#10B981',
+              600: '#059669',
+              700: '#047857'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    body { font-family: 'Inter', sans-serif; background-color: #F8FAFC; color: #0F172A; }
+    .scrollbar-hide::-webkit-scrollbar { display: none; }
+    .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+    @media print {
+      body * { visibility: hidden; }
+      #print-receipt-area, #print-receipt-area * { visibility: visible; }
+      #print-receipt-area { position: absolute; left: 0; top: 0; width: 100%; }
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-emerald-500 selection:text-white">
+
+  <!-- AUTH / MULTI-SHOP & ROLE SWITCHER MODAL (Shown on First Load or Shop Switch) -->
+  <div id="auth-screen" class="fixed inset-0 z-50 bg-navy-900 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 md:p-8 border border-slate-200">
+      <div class="flex items-center gap-3 mb-6">
+        <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-emerald-500 to-navy-900 flex items-center justify-center text-white font-extrabold text-2xl shadow-lg">
+          P
+        </div>
+        <div>
+          <h1 class="text-2xl font-extrabold text-navy-900 tracking-tight">Paradise AI</h1>
+          <p class="text-xs text-slate-500 font-medium">Smart Indian Retail & Inventory OS</p>
+        </div>
+      </div>
+
+      <div id="login-tab-container">
+        <div class="flex gap-2 bg-slate-100 p-1 rounded-lg mb-5">
+          <button onclick="switchAuthTab('existing')" id="tab-existing" class="flex-1 py-2 text-sm font-semibold rounded-md bg-white text-navy-900 shadow-sm">Open Existing Shop</button>
+          <button onclick="switchAuthTab('new')" id="tab-new" class="flex-1 py-2 text-sm font-semibold rounded-md text-slate-600">Create New Shop</button>
+        </div>
+
+        <!-- Existing Shop Login -->
+        <div id="auth-existing" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Select Shop (Isolated Database)</label>
+            <select id="login-shop-select" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-medium focus:ring-2 focus:ring-emerald-500 outline-none"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Staff Role & Access</label>
+            <select id="login-role-select" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-medium focus:ring-2 focus:ring-emerald-500 outline-none">
+              <option value="Owner">Owner (Full Access + Reports + Settings)</option>
+              <option value="Manager">Manager (Inventory + Purchases + Schemes)</option>
+              <option value="Cashier">Cashier (POS Billing + Barcode Scan + Returns)</option>
+              <option value="Inventory Staff">Inventory Staff (Stock Count + Barcode Scan)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Staff Name</label>
+            <input type="text" id="login-user-name" value="Rajesh Sharma" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500 outline-none" />
+          </div>
+          <button onclick="loginToShop()" class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-md transition flex items-center justify-center gap-2">
+            <span>Enter Shop Dashboard</span>
+            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- Create New Shop -->
+        <div id="auth-new" class="space-y-4 hidden">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Shop Name *</label>
+            <input type="text" id="new-shop-name" placeholder="e.g., Laxmi Super Mart" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500 outline-none" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Business Type</label>
+              <select id="new-shop-type" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm">
+                <option>Kirana / Grocery Store</option>
+                <option>Supermarket</option>
+                <option>Clothing & Apparel</option>
+                <option>Cosmetics & Beauty</option>
+                <option>Mobile & Accessories</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">GSTIN (Optional)</label>
+              <input type="text" id="new-shop-gst" placeholder="27AABCU9603R1ZM" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Owner Name *</label>
+            <input type="text" id="new-shop-owner" placeholder="Your Full Name" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div class="flex items-center gap-2">
+            <input type="checkbox" id="new-shop-seed" checked class="w-4 h-4 text-emerald-600 rounded" />
+            <label for="new-shop-seed" class="text-xs text-slate-600">Pre-load sample Indian retail items to test immediately</label>
+          </div>
+          <button onclick="createNewShop()" class="w-full py-3 bg-navy-900 hover:bg-navy-800 text-white font-bold rounded-xl shadow-md transition">
+            Create Isolated Shop & Launch
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN APPLICATION SHELL -->
+  <div id="app-shell" class="hidden min-h-screen flex flex-col lg:flex-row pb-20 lg:pb-0">
+
+    <!-- DESKTOP SIDEBAR -->
+    <aside class="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 bg-navy-900 text-white border-r border-navy-800 z-30">
+      <div class="p-5 flex items-center gap-3 border-b border-navy-800">
+        <div class="w-10 h-10 rounded-xl bg-emerald-500 flex items-center justify-center text-navy-950 font-black text-xl shadow">P</div>
+        <div class="overflow-hidden">
+          <div class="font-extrabold text-lg tracking-tight leading-none">Paradise AI</div>
+          <div id="sidebar-shop-name" class="text-xs text-emerald-400 truncate mt-1 font-medium">Shop Name</div>
+        </div>
+      </div>
+
+      <nav class="flex-1 px-3 py-4 space-y-1 overflow-y-auto scrollbar-hide" id="desktop-nav">
+        <button onclick="navigate('dashboard')" data-page="dashboard" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold bg-emerald-600 text-white">
+          <i data-lucide="layout-dashboard" class="w-4 h-4"></i> Dashboard
+        </button>
+        <button onclick="navigate('pos')" data-page="pos" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-300 hover:bg-navy-800">
+          <i data-lucide="shopping-cart" class="w-4 h-4"></i> POS Billing
+        </button>
+        <button onclick="openBarcodeScanner('lookup')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold text-emerald-300 bg-navy-800/80 hover:bg-navy-800 border border-emerald-500/30">
+          <i data-lucide="scan-barcode" class="w-4 h-4 text-emerald-400"></i> Scan Barcode
+        </button>
+        <button onclick="navigate('products')" data-page="products" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-300 hover:bg-navy-800">
+          <i data-lucide="package" class="w-4 h-4"></i> Products & Batches
+        </button>
+        <button onclick="navigate('inventory')" data-page="inventory" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-300 hover:bg-navy-800">
+          <i data-lucide="arrow-left-right" class="w-4 h-4"></i> Stock & Adjustments
+        </button>
+        <button onclick="navigate('schemes')" data-page="schemes" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-300 hover:bg-navy-800">
+          <i data-lucide="sparkles" class="w-4 h-4 text-amber-400"></i> Schemes & AI Offers
+        </button>
+        <button onclick="navigate('purchases')" data-page="purchases" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-300 hover:bg-navy-800">
+          <i data-lucide="truck" class="w-4 h-4"></i> Purchases & Suppliers
+        </button>
+        <button onclick="navigate('customers')" data-page="customers" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-300 hover:bg-navy-800">
+          <i data-lucide="users" class="w-4 h-4"></i> Customers & Khata
+        </button>
+        <button onclick="navigate('returns')" data-page="returns" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-300 hover:bg-navy-800">
+          <i data-lucide="rotate-ccw" class="w-4 h-4"></i> Returns & Refunds
+        </button>
+        <button onclick="navigate('reports')" data-page="reports" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-300 hover:bg-navy-800">
+          <i data-lucide="bar-chart-3" class="w-4 h-4"></i> Profit, Expenses & Reports
+        </button>
+        <button onclick="navigate('ai')" data-page="ai" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-300 hover:bg-navy-800">
+          <i data-lucide="bot" class="w-4 h-4 text-emerald-400"></i> Paradise AI Assistant
+        </button>
+        <button onclick="navigate('settings')" data-page="settings" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-300 hover:bg-navy-800">
+          <i data-lucide="shield-check" class="w-4 h-4"></i> Users, Audit & Settings
+        </button>
+      </nav>
+
+      <div class="p-4 border-t border-navy-800 bg-navy-950/60">
+        <div class="flex items-center justify-between text-xs">
+          <div>
+            <div id="sidebar-user-name" class="font-bold text-white">User</div>
+            <div id="sidebar-user-role" class="text-emerald-400">Role</div>
+          </div>
+          <button onclick="logoutShop()" class="px-2.5 py-1.5 bg-navy-800 hover:bg-navy-700 rounded-lg text-slate-300 font-medium">Switch</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- CONTENT AREA -->
+    <div class="flex-1 lg:pl-64 flex flex-col min-w-0">
+
+      <!-- TOP HEADER -->
+      <header class="sticky top-0 z-20 bg-white border-b border-slate-200 px-4 py-3 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <div class="lg:hidden w-9 h-9 rounded-xl bg-navy-900 flex items-center justify-center text-emerald-400 font-black text-lg">P</div>
+          <div>
+            <h2 id="page-title" class="text-base md:text-lg font-bold text-navy-900 leading-tight">Shop Dashboard</h2>
+            <p id="ist-clock" class="text-[11px] text-slate-500 font-medium">Asia/Kolkata (IST)</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button onclick="openBarcodeScanner('lookup')" class="hidden sm:flex items-center gap-1.5 px-3 py-2 bg-navy-900 hover:bg-navy-800 text-white text-xs font-bold rounded-xl shadow-sm transition">
+            <i data-lucide="scan-barcode" class="w-4 h-4 text-emerald-400"></i>
+            <span>Scan Barcode</span>
+          </button>
+          <button onclick="navigate('ai')" class="flex items-center gap-1.5 px-3 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold rounded-xl transition">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5 text-emerald-600"></i>
+            <span class="hidden md:inline">Ask Paradise AI</span>
+          </button>
+          <button onclick="toggleNotificationsDrawer()" class="relative p-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700">
+            <i data-lucide="bell" class="w-4 h-4"></i>
+            <span id="notif-badge" class="hidden absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center">0</span>
+          </button>
+          <button onclick="logoutShop()" class="lg:hidden p-2 rounded-xl border border-slate-200 text-slate-700" title="Switch Shop/User">
+            <i data-lucide="log-out" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- MAIN DYNAMIC PAGES -->
+      <main class="flex-1 p-4 md:p-6 max-w-7xl w-full mx-auto space-y-6">
+
+        <!-- 1. DASHBOARD PAGE -->
+        <section id="page-dashboard" class="app-page space-y-6">
+          <!-- Quick Counter Actions -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <button onclick="navigate('pos')" class="p-3.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl shadow-sm flex items-center gap-3 text-left transition">
+              <div class="p-2.5 bg-white/15 rounded-xl"><i data-lucide="plus-circle" class="w-5 h-5"></i></div>
+              <div>
+                <div class="font-bold text-sm">New POS Bill</div>
+                <div class="text-[11px] text-emerald-100">Fast counter checkout</div>
+              </div>
+            </button>
+            <button onclick="openBarcodeScanner('lookup')" class="p-3.5 bg-navy-900 hover:bg-navy-800 text-white rounded-2xl shadow-sm flex items-center gap-3 text-left transition">
+              <div class="p-2.5 bg-emerald-500/20 rounded-xl"><i data-lucide="scan-barcode" class="w-5 h-5 text-emerald-400"></i></div>
+              <div>
+                <div class="font-bold text-sm">Scan Barcode</div>
+                <div class="text-[11px] text-slate-300">Camera product lookup</div>
+              </div>
+            </button>
+            <button onclick="openProductModal()" class="p-3.5 bg-white hover:bg-slate-50 border border-slate-200 text-navy-900 rounded-2xl shadow-sm flex items-center gap-3 text-left transition">
+              <div class="p-2.5 bg-emerald-50 rounded-xl"><i data-lucide="package-plus" class="w-5 h-5 text-emerald-600"></i></div>
+              <div>
+                <div class="font-bold text-sm">Add Product</div>
+                <div class="text-[11px] text-slate-500">Manual or scan entry</div>
+              </div>
+            </button>
+            <button onclick="navigate('purchases')" class="p-3.5 bg-white hover:bg-slate-50 border border-slate-200 text-navy-900 rounded-2xl shadow-sm flex items-center gap-3 text-left transition">
+              <div class="p-2.5 bg-blue-50 rounded-xl"><i data-lucide="truck" class="w-5 h-5 text-blue-600"></i></div>
+              <div>
+                <div class="font-bold text-sm">Record Purchase</div>
+                <div class="text-[11px] text-slate-500">Add incoming stock</div>
+              </div>
+            </button>
+          </div>
+
+          <!-- KPI Cards Grid -->
+          <div id="dashboard-kpis" class="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4"></div>
+
+          <!-- Charts Section -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="bg-white p-4 md:p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="font-bold text-navy-900 text-sm">Daily Sales & Profit Trend (Last 7 Days)</h3>
+                <span class="text-xs text-emerald-600 font-semibold">Live DB Data</span>
+              </div>
+              <div class="h-56"><canvas id="chart-daily-sales"></canvas></div>
+            </div>
+            <div class="bg-white p-4 md:p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="font-bold text-navy-900 text-sm">Monthly Revenue & Stock Movement</h3>
+                <span class="text-xs text-slate-500 font-semibold">₹ INR</span>
+              </div>
+              <div class="h-56"><canvas id="chart-monthly-stock"></canvas></div>
+            </div>
+          </div>
+
+          <!-- Actionable Lists -->
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="font-bold text-navy-900 text-sm flex items-center gap-1.5">
+                  <i data-lucide="alert-triangle" class="w-4 h-4 text-amber-500"></i> Restock & Expiry Alerts
+                </h3>
+                <button onclick="navigate('inventory')" class="text-xs text-emerald-600 font-semibold">View All</button>
+              </div>
+              <div id="dash-restock-list" class="space-y-2 max-h-64 overflow-y-auto"></div>
+            </div>
+
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="font-bold text-navy-900 text-sm flex items-center gap-1.5">
+                  <i data-lucide="trending-up" class="w-4 h-4 text-emerald-600"></i> Best-Selling Products
+                </h3>
+              </div>
+              <div id="dash-bestsellers-list" class="space-y-2 max-h-64 overflow-y-auto"></div>
+            </div>
+
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="font-bold text-navy-900 text-sm flex items-center gap-1.5">
+                  <i data-lucide="receipt" class="w-4 h-4 text-navy-700"></i> Recent Sales & Purchases
+                </h3>
+              </div>
+              <div id="dash-recent-tx" class="space-y-2 max-h-64 overflow-y-auto"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. POS BILLING PAGE -->
+        <section id="page-pos" class="app-page hidden">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <!-- Left: Product Search & Quick Grid -->
+            <div class="lg:col-span-7 space-y-4">
+              <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+                <div class="flex gap-2">
+                  <div class="relative flex-1">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3"></i>
+                    <input type="text" id="pos-search-input" oninput="renderPosCatalog()" placeholder="Search product name, SKU, or type/scan barcode..." class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500 outline-none" />
+                  </div>
+                  <button onclick="openBarcodeScanner('pos')" class="px-4 py-2.5 bg-navy-900 hover:bg-navy-800 text-white rounded-xl font-bold text-xs flex items-center gap-1.5 shrink-0">
+                    <i data-lucide="scan-barcode" class="w-4 h-4 text-emerald-400"></i> Scan
+                  </button>
+                </div>
+                <div id="pos-category-pills" class="flex gap-1.5 overflow-x-auto pb-1 scrollbar-hide"></div>
+              </div>
+
+              <div id="pos-product-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-3 max-h-[62vh] overflow-y-auto pr-1"></div>
+            </div>
+
+            <!-- Right: Customer Display, Cart, Schemes & Checkout -->
+            <div class="lg:col-span-5 space-y-4">
+              <!-- Live Customer Display Banner -->
+              <div class="bg-navy-900 text-white p-4 rounded-2xl shadow-md flex items-center justify-between">
+                <div>
+                  <div class="text-[11px] uppercase tracking-wider text-emerald-400 font-bold">Customer Display</div>
+                  <div id="cust-display-items" class="text-xs text-slate-300 mt-0.5">0 items in cart</div>
+                </div>
+                <div class="text-right">
+                  <div class="text-[11px] text-slate-400">Payable Amount</div>
+                  <div id="cust-display-total" class="text-2xl font-extrabold text-emerald-400">₹0.00</div>
+                </div>
+              </div>
+
+              <!-- Cart Box -->
+              <div class="bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col">
+                <div class="p-3.5 border-b border-slate-100 flex items-center justify-between gap-2">
+                  <select id="pos-customer-select" class="text-xs font-semibold bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 flex-1">
+                    <option value="">Walk-in Customer</option>
+                  </select>
+                  <button onclick="clearPosCart()" class="text-xs text-rose-600 font-semibold hover:underline">Clear</button>
+                </div>
+
+                <!-- Cart Items -->
+                <div id="pos-cart-items" class="p-3 space-y-2 max-h-64 overflow-y-auto divide-y divide-slate-100"></div>
+
+                <!-- Applied Schemes Banner -->
+                <div id="pos-applied-schemes" class="px-3.5 py-2 bg-emerald-50 border-y border-emerald-100 hidden"></div>
+
+                <!-- Totals & Checkout Controls -->
+                <div class="p-4 bg-slate-50 rounded-b-2xl space-y-2.5 text-sm">
+                  <div class="flex justify-between text-slate-600">
+                    <span>Subtotal (Incl./Excl. GST)</span>
+                    <span id="pos-subtotal" class="font-semibold">₹0.00</span>
+                  </div>
+                  <div class="flex justify-between text-emerald-700 font-medium">
+                    <span>Auto Scheme Savings</span>
+                    <span id="pos-scheme-discount">-₹0.00</span>
+                  </div>
+                  <div class="flex items-center justify-between text-slate-600">
+                    <span>Extra Manual Discount (₹)</span>
+                    <input type="number" id="pos-extra-discount" value="0" min="0" oninput="recalculatePosTotals()" class="w-24 text-right px-2 py-1 rounded-lg border border-slate-300 bg-white text-xs font-semibold" />
+                  </div>
+                  <div class="flex justify-between text-slate-600 text-xs">
+                    <span>Total GST Included/Calculated</span>
+                    <span id="pos-gst-total">₹0.00</span>
+                  </div>
+                  <div class="pt-2 border-t border-slate-200 flex justify-between items-center text-base font-extrabold text-navy-900">
+                    <span>Grand Total</span>
+                    <span id="pos-grand-total" class="text-xl text-emerald-600">₹0.00</span>
+                  </div>
+
+                  <!-- Payment Methods -->
+                  <div class="pt-2">
+                    <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1.5">Payment Method</label>
+                    <div class="grid grid-cols-5 gap-1.5" id="pos-payment-methods">
+                      <button type="button" onclick="selectPaymentMethod('Cash')" class="pay-btn py-2 rounded-lg text-xs font-bold bg-navy-900 text-white">Cash</button>
+                      <button type="button" onclick="selectPaymentMethod('UPI')" class="pay-btn py-2 rounded-lg text-xs font-bold bg-white border border-slate-300 text-slate-700">UPI</button>
+                      <button type="button" onclick="selectPaymentMethod('Card')" class="pay-btn py-2 rounded-lg text-xs font-bold bg-white border border-slate-300 text-slate-700">Card</button>
+                      <button type="button" onclick="selectPaymentMethod('Credit')" class="pay-btn py-2 rounded-lg text-xs font-bold bg-white border border-slate-300 text-slate-700">Credit</button>
+                      <button type="button" onclick="selectPaymentMethod('Other')" class="pay-btn py-2 rounded-lg text-xs font-bold bg-white border border-slate-300 text-slate-700">Other</button>
+                    </div>
+                  </div>
+
+                  <button onclick="completePosSale()" class="w-full py-3.5 mt-2 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold rounded-xl shadow-md transition flex items-center justify-center gap-2 text-base">
+                    <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+                    <span>Complete Sale & Print Bill</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. PRODUCTS & BATCHES PAGE -->
+        <section id="page-products" class="app-page hidden space-y-4">
+          <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
+              <div class="relative flex-1 min-w-[200px]">
+                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-3"></i>
+                <input type="text" id="prod-search" oninput="renderProductsTable()" placeholder="Search name, barcode, SKU, brand..." class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-sm" />
+              </div>
+              <select id="prod-cat-filter" onchange="renderProductsTable()" class="px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+                <option value="">All Categories</option>
+              </select>
+              <select id="prod-stock-filter" onchange="renderProductsTable()" class="px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+                <option value="all">All Stock Status</option>
+                <option value="low">Low Stock</option>
+                <option value="out">Out of Stock</option>
+                <option value="expiring">Expiring Within 90 Days</option>
+              </select>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <label class="cursor-pointer px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-bold flex items-center gap-1.5">
+                <i data-lucide="upload" class="w-3.5 h-3.5"></i> Import Excel/CSV
+                <input type="file" accept=".xlsx,.xls,.csv" onchange="importProductsFile(event)" class="hidden" />
+              </label>
+              <button onclick="exportProductsExcel()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-bold flex items-center gap-1.5">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i> Export Excel
+              </button>
+              <button onclick="openProductModal()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm">
+                <i data-lucide="plus" class="w-4 h-4"></i> Add Product
+              </button>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr class="bg-navy-900 text-white text-xs uppercase">
+                    <th class="p-3.5">Product & Variant</th>
+                    <th class="p-3.5">Barcode / SKU</th>
+                    <th class="p-3.5">Category</th>
+                    <th class="p-3.5">Purchase / Sell / MRP</th>
+                    <th class="p-3.5">Stock</th>
+                    <th class="p-3.5">Batch / Expiry</th>
+                    <th class="p-3.5 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="products-table-body" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. INVENTORY & STOCK MOVEMENTS PAGE -->
+        <section id="page-inventory" class="app-page hidden space-y-4">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- Stock Adjustment Card -->
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+              <h3 class="font-bold text-navy-900 flex items-center gap-2">
+                <i data-lucide="sliders" class="w-4 h-4 text-emerald-600"></i> Record Stock Adjustment
+              </h3>
+              <p class="text-xs text-slate-500">Formula: Current Stock = Opening + Purchases + Customer Returns − Sales − Supplier Returns + Adjustments</p>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="sm:col-span-2">
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Select Product</label>
+                  <select id="adj-product-id" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"></select>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Adjustment Type</label>
+                  <select id="adj-type" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                    <option value="Damage">Damaged Stock (-)</option>
+                    <option value="Expired">Expired Write-off (-)</option>
+                    <option value="Missing">Missing / Shrinkage (-)</option>
+                    <option value="Found">Stock Found / Surplus (+)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Quantity</label>
+                  <input type="number" id="adj-qty" min="1" value="1" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Reason / Note</label>
+                  <input type="text" id="adj-note" placeholder="e.g., Packet torn during handling" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+                </div>
+              </div>
+              <button onclick="submitStockAdjustment()" class="w-full py-2.5 bg-navy-900 hover:bg-navy-800 text-white font-bold rounded-xl text-sm">
+                Update Stock & Log Movement
+              </button>
+            </div>
+
+            <!-- Inventory Policy & FEFO Expiry -->
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="font-bold text-navy-900 flex items-center gap-2">
+                  <i data-lucide="calendar-clock" class="w-4 h-4 text-amber-500"></i> FEFO Expiry Priority Queue
+                </h3>
+                <label class="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                  <input type="checkbox" id="allow-negative-stock" onchange="toggleNegativeStock(this.checked)" class="rounded text-emerald-600" />
+                  Allow Negative Stock
+                </label>
+              </div>
+              <p class="text-xs text-slate-500">First-Expiry-First-Out (FEFO) batch alerts for items expiring within 90 days.</p>
+              <div id="fefo-expiry-list" class="space-y-2 max-h-52 overflow-y-auto"></div>
+            </div>
+          </div>
+
+          <!-- Stock Movement Ledger -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="p-4 border-b border-slate-100 flex items-center justify-between">
+              <h3 class="font-bold text-navy-900 text-sm">Complete Stock Movement History</h3>
+              <span class="text-xs text-slate-500">Every single transaction logged</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-slate-100 text-slate-700 uppercase">
+                  <tr>
+                    <th class="p-3">Date & Time (IST)</th>
+                    <th class="p-3">Product</th>
+                    <th class="p-3">Type</th>
+                    <th class="p-3">Added</th>
+                    <th class="p-3">Removed</th>
+                    <th class="p-3">Prev → New</th>
+                    <th class="p-3">Ref #</th>
+                    <th class="p-3">Staff</th>
+                  </tr>
+                </thead>
+                <tbody id="stock-movements-body" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. SCHEMES & PARADISE AI SMART SCHEMES PAGE -->
+        <section id="page-schemes" class="app-page hidden space-y-5">
+          <!-- Paradise AI Smart Scheme Suggestions -->
+          <div class="bg-gradient-to-r from-navy-900 to-navy-800 text-white p-5 rounded-2xl shadow-md space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-bold mb-1">
+                  <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Paradise AI Smart Schemes
+                </div>
+                <h3 class="text-lg font-extrabold">AI Stock & Margin Analyzer</h3>
+                <p class="text-xs text-slate-300">Analyzes real stock levels, slow-moving items, margins & expiry dates. Requires owner approval before activation.</p>
+              </div>
+              <button onclick="generateSmartSchemeSuggestions()" class="px-4 py-2 bg-emerald-500 hover:bg-emerald-600 text-navy-950 font-extrabold rounded-xl text-xs">
+                Refresh AI Analysis
+              </button>
+            </div>
+            <div id="ai-scheme-suggestions-grid" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+          </div>
+
+          <!-- Create Manual Scheme + Active Schemes List -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div class="lg:col-span-5 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+              <h3 class="font-bold text-navy-900">Create New Offer / Scheme</h3>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Scheme Name *</label>
+                <input type="text" id="sch-name" placeholder="e.g., Diwali Biscuits Buy 2 Get 1 Free" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Scheme Type</label>
+                  <select id="sch-type" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                    <option value="BOGO">Buy X Get Y Free</option>
+                    <option value="QTY_PCT">Buy Min Qty → % Off</option>
+                    <option value="CART_FLAT">Cart Worth ₹X → Flat ₹ Off</option>
+                    <option value="BUNDLE_PRICE">Buy X Qty for Fixed ₹</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Target Scope</label>
+                  <select id="sch-target" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                    <option value="ALL">Entire Cart / All Products</option>
+                  </select>
+                </div>
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Min Qty / ₹</label>
+                  <input type="number" id="sch-min" value="2" min="1" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Free Qty / Disc</label>
+                  <input type="number" id="sch-val" value="1" min="1" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Max Disc (₹)</label>
+                  <input type="number" id="sch-max" value="500" min="0" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Start Date</label>
+                  <input type="date" id="sch-start" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">End Date</label>
+                  <input type="date" id="sch-end" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+                </div>
+              </div>
+              <button onclick="saveNewScheme()" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-sm">
+                Activate Scheme in POS
+              </button>
+            </div>
+
+            <div class="lg:col-span-7 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+              <h3 class="font-bold text-navy-900">Active & Scheduled Schemes</h3>
+              <div id="schemes-list" class="space-y-2.5"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6. PURCHASES & SUPPLIERS PAGE -->
+        <section id="page-purchases" class="app-page hidden space-y-5">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <!-- Record Incoming Purchase -->
+            <div class="lg:col-span-7 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="font-bold text-navy-900">Record Incoming Purchase / Stock Entry</h3>
+                <button onclick="openBarcodeScanner('purchase')" class="px-3 py-1.5 bg-navy-900 text-white rounded-lg text-xs font-bold flex items-center gap-1">
+                  <i data-lucide="scan-barcode" class="w-3.5 h-3.5 text-emerald-400"></i> Scan Item
+                </button>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Supplier</label>
+                  <select id="pur-supplier" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"></select>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Invoice #</label>
+                  <input type="text" id="pur-invoice" placeholder="INV-2026-01" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Amount Paid Now (₹)</label>
+                  <input type="number" id="pur-paid" value="0" min="0" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+                </div>
+              </div>
+
+              <div class="flex gap-2 items-end bg-slate-50 p-3 rounded-xl border border-slate-200">
+                <div class="flex-1">
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">Product</label>
+                  <select id="pur-item-select" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-xs bg-white"></select>
+                </div>
+                <div class="w-20">
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">Qty</label>
+                  <input type="number" id="pur-item-qty" value="10" min="1" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-xs bg-white" />
+                </div>
+                <div class="w-24">
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">Buy Rate (₹)</label>
+                  <input type="number" id="pur-item-rate" placeholder="Auto" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-xs bg-white" />
+                </div>
+                <button onclick="addPurchaseDraftItem()" class="px-3 py-2 bg-emerald-600 text-white rounded-lg text-xs font-bold">Add</button>
+              </div>
+
+              <div id="pur-draft-list" class="divide-y divide-slate-100 text-xs max-h-40 overflow-y-auto"></div>
+
+              <div class="flex items-center justify-between pt-2 border-t border-slate-200">
+                <div class="font-bold text-navy-900">Total Purchase: <span id="pur-draft-total" class="text-emerald-600">₹0.00</span></div>
+                <button onclick="confirmPurchaseOrder()" class="px-5 py-2.5 bg-navy-900 hover:bg-navy-800 text-white font-bold rounded-xl text-xs">
+                  Confirm Purchase & Add Stock
+                </button>
+              </div>
+            </div>
+
+            <!-- Add Supplier & Balances -->
+            <div class="lg:col-span-5 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+              <h3 class="font-bold text-navy-900">Suppliers & Outstanding Balances</h3>
+              <div class="grid grid-cols-2 gap-2">
+                <input type="text" id="sup-name" placeholder="Supplier Name *" class="px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+                <input type="text" id="sup-phone" placeholder="Mobile Number" class="px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+                <input type="text" id="sup-gst" placeholder="Supplier GSTIN" class="px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+                <button onclick="addNewSupplier()" class="bg-emerald-600 text-white font-bold rounded-xl text-xs py-2">+ Save Supplier</button>
+              </div>
+              <div id="suppliers-list" class="space-y-2 max-h-60 overflow-y-auto pt-2"></div>
+            </div>
+          </div>
+
+          <!-- Purchase History -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="p-4 border-b border-slate-100 font-bold text-navy-900 text-sm">Purchase History</div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-slate-100 text-slate-700 uppercase">
+                  <tr>
+                    <th class="p-3">Date</th>
+                    <th class="p-3">PO / Invoice</th>
+                    <th class="p-3">Supplier</th>
+                    <th class="p-3">Items</th>
+                    <th class="p-3">Total</th>
+                    <th class="p-3">Paid</th>
+                    <th class="p-3">Balance Due</th>
+                  </tr>
+                </thead>
+                <tbody id="purchases-history-body" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 7. CUSTOMERS & KHATA PAGE -->
+        <section id="page-customers" class="app-page hidden space-y-4">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div class="lg:col-span-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+              <h3 class="font-bold text-navy-900">Add Customer</h3>
+              <input type="text" id="cust-name" placeholder="Customer Name *" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+              <input type="text" id="cust-phone" placeholder="Mobile Number (10 digits) *" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+              <textarea id="cust-notes" rows="2" placeholder="Address or notes..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"></textarea>
+              <button onclick="addNewCustomer()" class="w-full py-2.5 bg-emerald-600 text-white font-bold rounded-xl text-sm">Save Customer</button>
+            </div>
+
+            <div class="lg:col-span-8 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="font-bold text-navy-900">Customer Directory, Loyalty & Credit (Udhaar)</h3>
+                <input type="text" id="cust-search" oninput="renderCustomersList()" placeholder="Search name or mobile..." class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs" />
+              </div>
+              <div id="customers-list" class="space-y-2.5 max-h-[60vh] overflow-y-auto"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 8. RETURNS & REFUNDS PAGE -->
+        <section id="page-returns" class="app-page hidden space-y-4">
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+            <h3 class="font-bold text-navy-900">Process Customer Return & Stock Restoration</h3>
+            <div class="flex flex-wrap gap-2">
+              <select id="ret-bill-select" onchange="loadBillForReturn()" class="flex-1 min-w-[240px] px-3 py-2.5 rounded-xl border border-slate-300 text-sm">
+                <option value="">-- Select Past Bill Number --</option>
+              </select>
+            </div>
+            <div id="ret-bill-items-container" class="hidden space-y-3">
+              <div id="ret-items-list" class="divide-y divide-slate-100 border border-slate-200 rounded-xl p-3"></div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <input type="text" id="ret-reason" placeholder="Return reason (e.g., Wrong size, Defective)" class="px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+                <select id="ret-mode" class="px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                  <option value="Cash Refund">Cash Refund</option>
+                  <option value="UPI Refund">UPI Refund</option>
+                  <option value="Store Credit / Adjust Udhaar">Store Credit / Reduce Customer Credit</option>
+                </select>
+                <label class="flex items-center gap-2 text-xs font-semibold text-slate-700">
+                  <input type="checkbox" id="ret-restock" checked class="rounded text-emerald-600" />
+                  Return good items back to sellable stock
+                </label>
+              </div>
+              <button onclick="processCustomerReturn()" class="px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-sm">
+                Confirm Return & Update Inventory
+              </button>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="p-4 border-b border-slate-100 font-bold text-navy-900 text-sm">Returns History</div>
+            <div id="returns-history-list" class="divide-y divide-slate-100 p-4 text-xs"></div>
+          </div>
+        </section>
+
+        <!-- 9. PROFIT, EXPENSES & FINANCIAL REPORTS PAGE -->
+        <section id="page-reports" class="app-page hidden space-y-5">
+          <!-- Financial Summary Cards (True COGS Gross Profit vs Net Profit) -->
+          <div id="financial-report-cards" class="grid grid-cols-2 md:grid-cols-4 gap-3"></div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <!-- Record Shop Expense -->
+            <div class="lg:col-span-5 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+              <h3 class="font-bold text-navy-900">Record Shop Operating Expense</h3>
+              <select id="exp-category" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                <option value="Rent">Shop Rent</option>
+                <option value="Electricity">Electricity & Utilities</option>
+                <option value="Employee Salaries">Employee Salaries</option>
+                <option value="Transport">Transport & Delivery</option>
+                <option value="Packaging">Packaging & Carry Bags</option>
+                <option value="Other">Other Shop Expenses</option>
+              </select>
+              <input type="number" id="exp-amount" placeholder="Amount in ₹ *" min="1" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+              <input type="text" id="exp-note" placeholder="Description / Paid to..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+              <button onclick="addShopExpense()" class="w-full py-2.5 bg-navy-900 text-white font-bold rounded-xl text-sm">Save Expense</button>
+
+              <div class="pt-2">
+                <h4 class="text-xs font-bold uppercase text-slate-500 mb-2">Recent Expenses</h4>
+                <div id="expenses-list" class="space-y-1.5 max-h-48 overflow-y-auto text-xs"></div>
+              </div>
+            </div>
+
+            <!-- Profit Breakdown Tables -->
+            <div class="lg:col-span-7 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+              <div class="flex items-center justify-between">
+                <h3 class="font-bold text-navy-900">Profit & Payment Method Breakdown</h3>
+                <button onclick="exportFinancialReportCSV()" class="px-3 py-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg text-xs font-bold">Export Report CSV</button>
+              </div>
+              <div id="report-payment-methods" class="grid grid-cols-2 sm:grid-cols-5 gap-2"></div>
+              <div>
+                <h4 class="text-xs font-bold uppercase text-slate-500 mb-2">Product-Wise True COGS Profit</h4>
+                <div class="overflow-x-auto max-h-60">
+                  <table class="w-full text-left text-xs">
+                    <thead class="bg-slate-100">
+                      <tr>
+                        <th class="p-2">Product</th>
+                        <th class="p-2">Sold Qty</th>
+                        <th class="p-2">Revenue</th>
+                        <th class="p-2">COGS</th>
+                        <th class="p-2">Gross Profit</th>
+                      </tr>
+                    </thead>
+                    <tbody id="report-product-profit-body" class="divide-y divide-slate-100"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 10. PARADISE AI CONVERSATIONAL ASSISTANT PAGE -->
+        <section id="page-ai" class="app-page hidden">
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col h-[75vh]">
+            <div class="p-4 bg-navy-900 text-white rounded-t-2xl flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-emerald-500 flex items-center justify-center text-navy-950 font-black">AI</div>
+                <div>
+                  <h3 class="font-bold text-sm">Paradise AI Business Assistant</h3>
+                  <p class="text-[11px] text-emerald-300">Connected to your live shop database • Asks confirmation before edits</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Quick Prompt Chips -->
+            <div class="p-2.5 bg-slate-50 border-b border-slate-200 flex gap-1.5 overflow-x-auto scrollbar-hide">
+              <button onclick="askAiQuick('What were today's sales and profit?')" class="px-3 py-1.5 bg-white border border-slate-200 rounded-full text-xs font-semibold text-navy-900 shrink-0 hover:border-emerald-500">Today's sales?</button>
+              <button onclick="askAiQuick('Which products are out of stock or need reorder?')" class="px-3 py-1.5 bg-white border border-slate-200 rounded-full text-xs font-semibold text-navy-900 shrink-0 hover:border-emerald-500">Reorder list?</button>
+              <button onclick="askAiQuick('How much money do customers owe me?')" class="px-3 py-1.5 bg-white border border-slate-200 rounded-full text-xs font-semibold text-navy-900 shrink-0 hover:border-emerald-500">Customer credit?</button>
+              <button onclick="askAiQuick('Which products are expiring soon?')" class="px-3 py-1.5 bg-white border border-slate-200 rounded-full text-xs font-semibold text-navy-900 shrink-0 hover:border-emerald-500">Expiring soon?</button>
+              <button onclick="askAiQuick('Suggest schemes for my slow-moving stock')" class="px-3 py-1.5 bg-white border border-slate-200 rounded-full text-xs font-semibold text-navy-900 shrink-0 hover:border-emerald-500">Suggest schemes</button>
+              <button onclick="askAiQuick('Which products made the most profit?')" class="px-3 py-1.5 bg-white border border-slate-200 rounded-full text-xs font-semibold text-navy-900 shrink-0 hover:border-emerald-500">Most profitable?</button>
+            </div>
+
+            <!-- Chat Messages -->
+            <div id="ai-chat-messages" class="flex-1 p-4 overflow-y-auto space-y-3 text-sm"></div>
+
+            <!-- Chat Input -->
+            <div class="p-3 border-t border-slate-200 flex gap-2">
+              <input type="text" id="ai-chat-input" onkeydown="if(event.key==='Enter') sendAiMessage()" placeholder="Ask about stock, sales, expiry, schemes, or reorder list..." class="flex-1 px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500 outline-none" />
+              <button onclick="sendAiMessage()" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-sm">Ask</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 11. SETTINGS, USERS & AUDIT LOGS PAGE -->
+        <section id="page-settings" class="app-page hidden space-y-4">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+              <h3 class="font-bold text-navy-900">Role Permissions Matrix</h3>
+              <p class="text-xs text-slate-500">Current Role: <span id="settings-current-role" class="font-bold text-emerald-600"></span></p>
+              <ul class="text-xs space-y-2 text-slate-700">
+                <li><strong>Owner:</strong> Full access to POS, Inventory, Purchases, Schemes, Financial Reports, Staff & Audit Logs.</li>
+                <li><strong>Manager:</strong> POS, Products, Purchases, Schemes & Customer Khata.</li>
+                <li><strong>Cashier:</strong> Fast POS Billing, Barcode Scanner & Returns.</li>
+                <li><strong>Inventory Staff:</strong> Barcode Scanner, Stock Count & Purchase Receiving.</li>
+              </ul>
+            </div>
+
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+              <h3 class="font-bold text-navy-900">Notification Preferences & Data Backup</h3>
+              <div class="space-y-2 text-xs">
+                <label class="flex items-center gap-2"><input type="checkbox" checked class="rounded text-emerald-600" /> Low Stock & Out-of-Stock Alerts</label>
+                <label class="flex items-center gap-2"><input type="checkbox" checked class="rounded text-emerald-600" /> 30/60/90 Day Expiry Alerts</label>
+                <label class="flex items-center gap-2"><input type="checkbox" checked class="rounded text-emerald-600" /> Customer Credit & Supplier Payment Due Alerts</label>
+              </div>
+              <div class="pt-2 flex gap-2">
+                <button onclick="downloadFullShopBackup()" class="px-3.5 py-2 bg-navy-900 text-white rounded-xl text-xs font-bold">Download JSON Backup</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="p-4 border-b border-slate-100 font-bold text-navy-900 text-sm">Security & Action Audit Log</div>
+            <div id="audit-logs-list" class="divide-y divide-slate-100 p-4 text-xs max-h-72 overflow-y-auto"></div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+
+    <!-- MOBILE BOTTOM NAVIGATION BAR -->
+    <nav class="lg:hidden fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 z-30 flex items-center justify-around py-1.5 px-1 shadow-lg">
+      <button onclick="navigate('dashboard')" class="flex flex-col items-center p-1.5 text-slate-600 hover:text-emerald-600">
+        <i data-lucide="home" class="w-5 h-5"></i>
+        <span class="text-[10px] font-semibold mt-0.5">Home</span>
+      </button>
+      <button onclick="navigate('products')" class="flex flex-col items-center p-1.5 text-slate-600 hover:text-emerald-600">
+        <i data-lucide="package" class="w-5 h-5"></i>
+        <span class="text-[10px] font-semibold mt-0.5">Products</span>
+      </button>
+      <button onclick="openBarcodeScanner('lookup')" class="flex flex-col items-center -mt-5">
+        <div class="w-14 h-14 rounded-full bg-emerald-600 text-white shadow-xl flex items-center justify-center border-4 border-white">
+          <i data-lucide="scan-barcode" class="w-6 h-6"></i>
+        </div>
+        <span class="text-[10px] font-extrabold text-navy-900 mt-0.5">Scan</span>
+      </button>
+      <button onclick="navigate('pos')" class="flex flex-col items-center p-1.5 text-slate-600 hover:text-emerald-600">
+        <i data-lucide="shopping-cart" class="w-5 h-5"></i>
+        <span class="text-[10px] font-semibold mt-0.5">Billing</span>
+      </button>
+      <button onclick="toggleMobileMoreMenu()" class="flex flex-col items-center p-1.5 text-slate-600 hover:text-emerald-600">
+        <i data-lucide="menu" class="w-5 h-5"></i>
+        <span class="text-[10px] font-semibold mt-0.5">More</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- MOBILE MORE DRAWER -->
+  <div id="mobile-more-drawer" class="hidden fixed inset-0 z-40 bg-black/50 flex items-end lg:hidden" onclick="if(event.target===this) toggleMobileMoreMenu()">
+    <div class="bg-white w-full rounded-t-3xl p-5 space-y-3">
+      <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+        <span class="font-extrabold text-navy-900">All Shop Modules</span>
+        <button onclick="toggleMobileMoreMenu()" class="p-1 text-slate-500"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="grid grid-cols-3 gap-2.5 text-center text-xs font-semibold">
+        <button onclick="navigate('inventory'); toggleMobileMoreMenu()" class="p-3 bg-slate-50 rounded-xl flex flex-col items-center gap-1"><i data-lucide="arrow-left-right" class="w-5 h-5 text-navy-800"></i>Stock</button>
+        <button onclick="navigate('schemes'); toggleMobileMoreMenu()" class="p-3 bg-slate-50 rounded-xl flex flex-col items-center gap-1"><i data-lucide="sparkles" class="w-5 h-5 text-amber-500"></i>Schemes</button>
+        <button onclick="navigate('purchases'); toggleMobileMoreMenu()" class="p-3 bg-slate-50 rounded-xl flex flex-col items-center gap-1"><i data-lucide="truck" class="w-5 h-5 text-blue-600"></i>Purchases</button>
+        <button onclick="navigate('customers'); toggleMobileMoreMenu()" class="p-3 bg-slate-50 rounded-xl flex flex-col items-center gap-1"><i data-lucide="users" class="w-5 h-5 text-emerald-600"></i>Khata</button>
+        <button onclick="navigate('returns'); toggleMobileMoreMenu()" class="p-3 bg-slate-50 rounded-xl flex flex-col items-center gap-1"><i data-lucide="rotate-ccw" class="w-5 h-5 text-rose-600"></i>Returns</button>
+        <button onclick="navigate('reports'); toggleMobileMoreMenu()" class="p-3 bg-slate-50 rounded-xl flex flex-col items-center gap-1"><i data-lucide="bar-chart-3" class="w-5 h-5 text-indigo-600"></i>Reports</button>
+        <button onclick="navigate('ai'); toggleMobileMoreMenu()" class="p-3 bg-emerald-50 text-emerald-800 rounded-xl flex flex-col items-center gap-1"><i data-lucide="bot" class="w-5 h-5 text-emerald-600"></i>Paradise AI</button>
+        <button onclick="navigate('settings'); toggleMobileMoreMenu()" class="p-3 bg-slate-50 rounded-xl flex flex-col items-center gap-1"><i data-lucide="shield-check" class="w-5 h-5 text-slate-700"></i>Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BARCODE SCANNER MODAL (REAL CAMERA + FLASHLIGHT + MANUAL FALLBACK) -->
+  <div id="scanner-modal" class="hidden fixed inset-0 z-50 bg-navy-950/90 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full overflow-hidden shadow-2xl">
+      <div class="p-4 bg-navy-900 text-white flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="scan-barcode" class="w-5 h-5 text-emerald-400"></i>
+          <div>
+            <h3 class="font-bold text-sm">Paradise AI Barcode Scanner</h3>
+            <p id="scanner-mode-label" class="text-[11px] text-emerald-300">EAN-13, EAN-8, UPC-A, UPC-E, Code 128</p>
+          </div>
+        </div>
+        <button onclick="closeBarcodeScanner()" class="p-1.5 rounded-lg bg-navy-800 hover:bg-navy-700"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+
+      <div class="p-4 space-y-4">
+        <!-- Camera Viewport -->
+        <div class="relative rounded-xl overflow-hidden bg-black aspect-video flex items-center justify-center">
+          <div id="barcode-reader" class="w-full"></div>
+        </div>
+
+        <div id="scanner-status-msg" class="text-xs text-center font-medium text-slate-600">
+          Point camera at product barcode...
+        </div>
+
+        <div class="flex items-center justify-center gap-2">
+          <button id="torch-toggle-btn" onclick="toggleScannerTorch()" class="hidden px-3.5 py-2 bg-amber-100 text-amber-900 rounded-xl text-xs font-bold flex items-center gap-1.5">
+            <i data-lucide="flashlight" class="w-4 h-4"></i> Toggle Flashlight
+          </button>
+        </div>
+
+        <!-- Manual Barcode Fallback -->
+        <div class="pt-3 border-t border-slate-200">
+          <label class="block text-xs font-bold text-slate-700 mb-1">Or Enter / Paste Barcode Number Manually</label>
+          <div class="flex gap-2">
+            <input type="text" id="manual-barcode-input" onkeydown="if(event.key==='Enter') handleDetectedBarcode(this.value)" placeholder="e.g., 8901063010123" class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono" />
+            <button onclick="handleDetectedBarcode(document.getElementById('manual-barcode-input').value)" class="px-4 py-2 bg-emerald-600 text-white font-bold rounded-xl text-xs">Lookup</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADD / EDIT PRODUCT MODAL -->
+  <div id="product-modal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-2xl w-full p-5 md:p-6 shadow-2xl my-8 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-200 mb-4">
+        <h3 id="product-modal-title" class="text-lg font-extrabold text-navy-900">Add New Product</h3>
+        <button onclick="closeProductModal()" class="p-1 text-slate-500"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <input type="hidden" id="prod-edit-id" />
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
+        <div class="sm:col-span-2">
+          <label class="block text-xs font-bold text-slate-700 mb-1">Product Name *</label>
+          <input type="text" id="p-name" placeholder="e.g., Parle-G Gold Biscuits" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Barcode</label>
+          <div class="flex gap-1">
+            <input type="text" id="p-barcode" placeholder="890..." class="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono text-xs" />
+            <button type="button" onclick="fetchOpenFoodFactsByBarcode()" title="Lookup Online Product Info" class="px-2.5 bg-navy-900 text-white rounded-xl text-xs font-bold">Auto</button>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">SKU / Code</label>
+          <input type="text" id="p-sku" placeholder="SKU-101" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Category *</label>
+          <input type="text" id="p-category" list="category-suggestions" placeholder="Groceries, Snacks, Clothing..." class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+          <datalist id="category-suggestions">
+            <option value="Groceries & Staples"><option value="Snacks & Beverages"><option value="Dairy & Bakery"><option value="Personal Care & Cosmetics"><option value="Clothing & Apparel"><option value="Mobile & Electronics">
+          </datalist>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Brand</label>
+          <input type="text" id="p-brand" placeholder="Parle, Amul, Tata..." class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Purchase Price (₹) *</label>
+          <input type="number" id="p-cost" step="0.01" placeholder="8.00" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Selling Price (₹) *</label>
+          <input type="number" id="p-price" step="0.01" placeholder="10.00" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">MRP (₹)</label>
+          <input type="number" id="p-mrp" step="0.01" placeholder="10.00" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Current Stock Qty *</label>
+          <input type="number" id="p-stock" value="0" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Min Stock Alert</label>
+          <input type="number" id="p-min-stock" value="10" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Unit</label>
+          <select id="p-unit" class="w-full px-3 py-2 rounded-xl border border-slate-300">
+            <option value="pcs">Pieces (pcs)</option>
+            <option value="kg">Kilogram (kg)</option>
+            <option value="g">Grams (g)</option>
+            <option value="L">Litre (L)</option>
+            <option value="ml">Millilitre (ml)</option>
+            <option value="box">Box / Carton</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Variant (Size/Color/Wt)</label>
+          <input type="text" id="p-variant" placeholder="e.g., 100g / XL / Blue" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">GST Rate (%)</label>
+          <select id="p-gst" class="w-full px-3 py-2 rounded-xl border border-slate-300">
+            <option value="0">0% (Exempt)</option>
+            <option value="5">5% GST</option>
+            <option value="12">12% GST</option>
+            <option value="18" selected>18% GST</option>
+            <option value="28">28% GST</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Supplier</label>
+          <select id="p-supplier" class="w-full px-3 py-2 rounded-xl border border-slate-300"></select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Batch Number</label>
+          <input type="text" id="p-batch" placeholder="B-2026A" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Mfg Date</label>
+          <input type="date" id="p-mfg" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Expiry Date</label>
+          <input type="date" id="p-expiry" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div class="sm:col-span-3">
+          <label class="block text-xs font-bold text-slate-700 mb-1">Product Image URL (Optional)</label>
+          <input type="text" id="p-image" placeholder="https://..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+        </div>
+        <div class="sm:col-span-3">
+          <label class="block text-xs font-bold text-slate-700 mb-1">Description</label>
+          <input type="text" id="p-desc" placeholder="Product notes..." class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+      </div>
+      <div class="mt-5 flex justify-end gap-2">
+        <button onclick="closeProductModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-sm font-semibold">Cancel</button>
+        <button onclick="saveProductForm()" class="px-6 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-sm">Save Product</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BILL RECEIPT MODAL -->
+  <div id="receipt-modal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4">
+      <div id="print-receipt-area" class="font-mono text-xs text-slate-800 space-y-2 border border-dashed border-slate-300 p-4 rounded-xl"></div>
+      <div class="flex gap-2">
+        <button onclick="window.print()" class="flex-1 py-2.5 bg-navy-900 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-1.5">
+          <i data-lucide="printer" class="w-4 h-4"></i> Print Receipt
+        </button>
+        <button onclick="document.getElementById('receipt-modal').classList.add('hidden')" class="px-4 py-2.5 bg-slate-100 text-slate-800 font-bold rounded-xl text-xs">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- NOTIFICATIONS DRAWER -->
+  <div id="notifications-drawer" class="hidden fixed inset-0 z-50 bg-black/40 flex justify-end" onclick="if(event.target===this) toggleNotificationsDrawer()">
+    <div class="bg-white w-full max-w-sm h-full p-5 flex flex-col shadow-2xl">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-200">
+        <h3 class="font-extrabold text-navy-900">Shop Alerts & Notifications</h3>
+        <button onclick="toggleNotificationsDrawer()" class="p-1 text-slate-500"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div id="notifications-list" class="flex-1 overflow-y-auto py-3 space-y-2.5"></div>
+    </div>
+  </div>
+
+  <script>
+    /*************************************************************************
+     * PARADISE AI – RELATIONAL INDEXEDDB / LOCALSTORAGE DATABASE ENGINE
+     * Strict Multi-Tenant Shop Isolation + ACID-style Transaction Safety
+     *************************************************************************/
+    const DB_KEY = 'PARADISE_AI_DB_V1';
+    let currentShopId = null;
+    let currentUser = { name: 'Rajesh Sharma', role: 'Owner' };
+    let posCart = [];
+    let selectedPaymentMethod = 'Cash';
+    let purchaseDraftItems = [];
+    let scannerInstance = null;
+    let scannerMode = 'lookup'; // 'lookup' | 'pos' | 'purchase'
+    let torchEnabled = false;
+    let dailyChart = null;
+    let monthlyChart = null;
+
+    function loadRootDB() {
+      const raw = localStorage.getItem(DB_KEY);
+      if (raw) return JSON.parse(raw);
+      const initial = { shops: {}, shopData: {} };
+      localStorage.setItem(DB_KEY, JSON.stringify(initial));
+      return initial;
+    }
+
+    function saveRootDB(db) {
+      localStorage.setItem(DB_KEY, JSON.stringify(db));
+    }
+
+    function getShopDB() {
+      const db = loadRootDB();
+      return db.shopData[currentShopId];
+    }
+
+    function commitShopDB(shopData) {
+      const db = loadRootDB();
+      db.shopData[currentShopId] = shopData;
+      saveRootDB(db);
+    }
+
+    function formatINR(num) {
+      const val = Number(num || 0);
+      return '₹' + val.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function getISTDateString(dateObj = new Date()) {
+      return dateObj.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: '2-digit', year: 'numeric' });
+    }
+
+    function getISTDateTimeString(dateObj = new Date()) {
+      return dateObj.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true });
+    }
+
+    function getISODateIST(offsetDays = 0) {
+      const d = new Date(Date.now() + offsetDays * 86400000);
+      const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+      return parts;
+    }
+
+    function logAudit(action, details) {
+      const sdb = getShopDB();
+      if (!sdb) return;
+      sdb.auditLogs.unshift({
+        id: 'AUD-' + Date.now(),
+        timestamp: getISTDateTimeString(),
+        user: currentUser.name,
+        role: currentUser.role,
+        action,
+        details
+      });
+      if (sdb.auditLogs.length > 200) sdb.auditLogs.pop();
+      commitShopDB(sdb);
+    }
+
+    /*************************************************************************
+     * SEED REALISTIC INDIAN RETAIL DATA FOR NEW SHOPS
+     *************************************************************************/
+    function buildSeedShopData(shopMeta) {
+      const todayISO = getISODateIST(0);
+      const yesterdayISO = getISODateIST(-1);
+      const expSoonISO = getISODateIST(22);
+      const expLaterISO = getISODateIST(180);
+
+      const suppliers = [
+        { id: 'SUP-1', name: 'Mahavir FMCG Distributors', phone: '9822011223', gstin: '27AABCM1234F1Z5', balance: 4500 },
+        { id: 'SUP-2', name: 'Pune Fresh Dairy & Bakery', phone: '9850044556', gstin: '27AABCP9876K1Z2', balance: 0 }
+      ];
+
+      const products = [
+        { id: 'PRD-1', name: 'Parle-G Gold Biscuits', barcode: '8901719110016', sku: 'PG-100', category: 'Snacks & Beverages', brand: 'Parle', supplierId: 'SUP-1', costPrice: 8.20, sellPrice: 10.00, mrp: 10.00, stock: 120, minStock: 25, unit: 'pcs', variant: '100g Pack', batch: 'B26-01', mfgDate: '2026-09-01', expiryDate: expLaterISO, gst: 18, image: '', desc: 'Glucose biscuits family pack', createdAt: todayISO, archived: false },
+        { id: 'PRD-2', name: 'Tata Salt Iodized', barcode: '8904043901015', sku: 'TS-1KG', category: 'Groceries & Staples', brand: 'Tata', supplierId: 'SUP-1', costPrice: 22.00, sellPrice: 28.00, mrp: 28.00, stock: 45, minStock: 15, unit: 'kg', variant: '1 kg Pouch', batch: 'TS-99', mfgDate: '2026-08-15', expiryDate: expLaterISO, gst: 0, image: '', desc: 'Vacuum evaporated iodized salt', createdAt: todayISO, archived: false },
+        { id: 'PRD-3', name: 'Amul Taaza Toned Milk', barcode: '8901262010023', sku: 'AM-500', category: 'Dairy & Bakery', brand: 'Amul', supplierId: 'SUP-2', costPrice: 25.00, sellPrice: 28.00, mrp: 28.00, stock: 18, minStock: 20, unit: 'pcs', variant: '500 ml Tetra', batch: 'AM-12', mfgDate: yesterdayISO, expiryDate: expSoonISO, gst: 0, image: '', desc: 'UHT Toned Milk', createdAt: todayISO, archived: false },
+        { id: 'PRD-4', name: 'Fortune Sunlite Refined Oil', barcode: '8906007280112', sku: 'FO-1L', category: 'Groceries & Staples', brand: 'Fortune', supplierId: 'SUP-1', costPrice: 118.00, sellPrice: 135.00, mrp: 145.00, stock: 85, minStock: 15, unit: 'L', variant: '1 Litre Pouch', batch: 'FO-44', mfgDate: '2026-07-10', expiryDate: expLaterISO, gst: 5, image: '', desc: 'Refined Sunflower Oil', createdAt: todayISO, archived: false },
+        { id: 'PRD-5', name: 'Dove Cream Beauty Bar', barcode: '8901030712456', sku: 'DV-100', category: 'Personal Care & Cosmetics', brand: 'Dove', supplierId: 'SUP-1', costPrice: 44.00, sellPrice: 55.00, mrp: 60.00, stock: 0, minStock: 10, unit: 'pcs', variant: '100g', batch: 'DV-09', mfgDate: '2026-06-01', expiryDate: expLaterISO, gst: 18, image: '', desc: 'Moisturizing bathing bar', createdAt: todayISO, archived: false },
+        { id: 'PRD-6', name: 'Boat Type-C Fast Cable', barcode: '8904130845120', sku: 'BT-C1', category: 'Mobile & Electronics', brand: 'boAt', supplierId: 'SUP-1', costPrice: 120.00, sellPrice: 249.00, mrp: 399.00, stock: 34, minStock: 8, unit: 'pcs', variant: '1.5m Braided Black', batch: 'EL-02', mfgDate: '2026-05-01', expiryDate: '', gst: 18, image: '', desc: '3A Fast Charging USB-C Cable', createdAt: todayISO, archived: false }
+      ];
+
+      const customers = [
+        { id: 'CUST-1', name: 'Amit Kulkarni', phone: '9823112233', totalSpent: 1420, creditBalance: 350, loyaltyPoints: 14, notes: 'Regular monthly kirana customer' },
+        { id: 'CUST-2', name: 'Sneha Deshmukh', phone: '9765443322', totalSpent: 890, creditBalance: 0, loyaltyPoints: 8, notes: 'Prefers UPI payments' }
+      ];
+
+      const schemes = [
+        { id: 'SCH-1', name: 'Parle-G Buy 2 Get 1 Free', type: 'BOGO', targetProductId: 'PRD-1', minQty: 2, value: 1, maxDiscount: 100, startDate: yesterdayISO, endDate: expLaterISO, active: true },
+        { id: 'SCH-2', name: 'Basket ₹500+ Get ₹50 Off', type: 'CART_FLAT', targetProductId: 'ALL', minQty: 500, value: 50, maxDiscount: 50, startDate: yesterdayISO, endDate: expLaterISO, active: true }
+      ];
+
+      const sales = [
+        {
+          id: 'BILL-1001',
+          dateISO: todayISO,
+          timestamp: getISTDateTimeString(),
+          customerId: 'CUST-1',
+          customerName: 'Amit Kulkarni',
+          items: [
+            { productId: 'PRD-1', name: 'Parle-G Gold Biscuits', qty: 3, costPrice: 8.20, sellPrice: 10.00, gst: 18, lineTotal: 30.00 },
+            { productId: 'PRD-4', name: 'Fortune Sunlite Refined Oil', qty: 2, costPrice: 118.00, sellPrice: 135.00, gst: 5, lineTotal: 270.00 }
+          ],
+          subtotal: 300.00,
+          schemeDiscount: 10.00,
+          extraDiscount: 0,
+          gstAmount: 17.43,
+          grandTotal: 290.00,
+          cogsTotal: 260.60,
+          paymentMethod: 'UPI',
+          cashier: shopMeta.owner
+        }
+      ];
+
+      const purchases = [
+        {
+          id: 'PO-501',
+          dateISO: yesterdayISO,
+          invoiceNo: 'INV-8841',
+          supplierId: 'SUP-1',
+          supplierName: 'Mahavir FMCG Distributors',
+          items: [{ productId: 'PRD-1', name: 'Parle-G Gold Biscuits', qty: 50, rate: 8.20, total: 410 }],
+          totalAmount: 410,
+          paidAmount: 410,
+          balanceDue: 0
+        }
+      ];
+
+      const stockMovements = [
+        { id: 'MOV-1', timestamp: getISTDateTimeString(), productId: 'PRD-1', productName: 'Parle-G Gold Biscuits', type: 'Opening Stock', added: 100, removed: 0, prevStock: 0, newStock: 100, ref: 'INIT', user: shopMeta.owner },
+        { id: 'MOV-2', timestamp: getISTDateTimeString(), productId: 'PRD-1', productName: 'Parle-G Gold Biscuits', type: 'Purchase', added: 50, removed: 0, prevStock: 100, newStock: 150, ref: 'PO-501', user: shopMeta.owner },
+        { id: 'MOV-3', timestamp: getISTDateTimeString(), productId: 'PRD-1', productName: 'Parle-G Gold Biscuits', type: 'Sale', added: 0, removed: 30, prevStock: 150, newStock: 120, ref: 'BILL-1001', user: shopMeta.owner }
+      ];
+
+      const expenses = [
+        { id: 'EXP-1', dateISO: todayISO, category: 'Electricity', amount: 450, note: 'Counter & fridge meter advance' }
+      ];
+
+      return {
+        meta: shopMeta,
+        settings: { allowNegativeStock: false },
+        suppliers,
+        products,
+        customers,
+        schemes,
+        sales,
+        purchases,
+        returns: [],
+        stockMovements,
+        expenses,
+        auditLogs: [
+          { id: 'AUD-1', timestamp: getISTDateTimeString(), user: shopMeta.owner, role: 'Owner', action: 'Shop Initialized', details: `Created ${shopMeta.name}` }
+        ]
+      };
+    }
+
+    /*************************************************************************
+     * AUTHENTICATION & SHOP ISOLATION SETUP
+     *************************************************************************/
+    function initAuthScreen() {
+      const db = loadRootDB();
+      if (Object.keys(db.shops).length === 0) {
+        const defaultId = 'SHOP-DEFAULT-1';
+        const meta = { id: defaultId, name: 'Paradise General & Super Store', type: 'Supermarket', gstin: '27AABCP1234A1Z9', owner: 'Rajesh Sharma' };
+        db.shops[defaultId] = meta;
+        db.shopData[defaultId] = buildSeedShopData(meta);
+        saveRootDB(db);
+      }
+      const select = document.getElementById('login-shop-select');
+      select.innerHTML = Object.values(db.shops).map(s => `<option value="${s.id}">${s.name} (${s.type})</option>`).join('');
+    }
+
+    function switchAuthTab(tab) {
+      document.getElementById('auth-existing').classList.toggle('hidden', tab !== 'existing');
+      document.getElementById('auth-new').classList.toggle('hidden', tab !== 'new');
+      document.getElementById('tab-existing').className = tab === 'existing' ? 'flex-1 py-2 text-sm font-semibold rounded-md bg-white text-navy-900 shadow-sm' : 'flex-1 py-2 text-sm font-semibold rounded-md text-slate-600';
+      document.getElementById('tab-new').className = tab === 'new' ? 'flex-1 py-2 text-sm font-semibold rounded-md bg-white text-navy-900 shadow-sm' : 'flex-1 py-2 text-sm font-semibold rounded-md text-slate-600';
+    }
+
+    function createNewShop() {
+      const name = document.getElementById('new-shop-name').value.trim();
+      const owner = document.getElementById('new-shop-owner').value.trim();
+      if (!name || !owner) return alert('Please enter Shop Name and Owner Name.');
+      const type = document.getElementById('new-shop-type').value;
+      const gstin = document.getElementById('new-shop-gst').value.trim();
+      const seed = document.getElementById('new-shop-seed').checked;
+
+      const db = loadRootDB();
+      const shopId = 'SHOP-' + Date.now();
+      const meta = { id: shopId, name, type, gstin, owner };
+      db.shops[shopId] = meta;
+      db.shopData[shopId] = seed ? buildSeedShopData(meta) : {
+        meta, settings: { allowNegativeStock: false }, suppliers: [], products: [], customers: [], schemes: [], sales: [], purchases: [], returns: [], stockMovements: [], expenses: [], auditLogs: []
+      };
+      saveRootDB(db);
+      currentShopId = shopId;
+      currentUser = { name: owner, role: 'Owner' };
+      launchApp();
+    }
+
+    function loginToShop() {
+      currentShopId = document.getElementById('login-shop-select').value;
+      currentUser = {
+        name: document.getElementById('login-user-name').value.trim() || 'Staff Member',
+        role: document.getElementById('login-role-select').value
+      };
+      launchApp();
+    }
+
+    function logoutShop() {
+      document.getElementById('app-shell').classList.add('hidden');
+      document.getElementById('auth-screen').classList.remove('hidden');
+      initAuthScreen();
+    }
+
+    function launchApp() {
+      const sdb = getShopDB();
+      document.getElementById('auth-screen').classList.add('hidden');
+      document.getElementById('app-shell').classList.remove('hidden');
+      document.getElementById('sidebar-shop-name').textContent = sdb.meta.name;
+      document.getElementById('sidebar-user-name').textContent = currentUser.name;
+      document.getElementById('sidebar-user-role').textContent = currentUser.role;
+      document.getElementById('settings-current-role').textContent = currentUser.role;
+      document.getElementById('allow-negative-stock').checked = !!sdb.settings.allowNegativeStock;
+
+      logAudit('User Login', `${currentUser.name} (${currentUser.role}) logged in`);
+      navigate('dashboard');
+      refreshAllViews();
+      initAiWelcomeMessage();
+    }
+
+    /*************************************************************************
+     * NAVIGATION & ROLE ACCESS CONTROL
+     *************************************************************************/
+    const PAGE_TITLES = {
+      dashboard: 'Shop Dashboard',
+      pos: 'Fast POS Billing Counter',
+      products: 'Products & Batch Catalog',
+      inventory: 'Inventory & Stock Ledger',
+      schemes: 'Schemes & Paradise AI Smart Offers',
+      purchases: 'Purchases & Supplier Accounts',
+      customers: 'Customers & Credit (Khata)',
+      returns: 'Customer Returns & Refunds',
+      reports: 'Profit, Expenses & Financial Reports',
+      ai: 'Paradise AI Business Assistant',
+      settings: 'Users, Roles & Security Audit'
+    };
+
+    function navigate(pageId) {
+      // Role restrictions
+      if (currentUser.role === 'Cashier' && ['reports', 'settings', 'purchases'].includes(pageId)) {
+        return alert('Access Restricted: Cashiers cannot open Financial Reports, Purchases, or Settings.');
+      }
+      if (currentUser.role === 'Inventory Staff' && ['reports', 'settings', 'pos'].includes(pageId)) {
+        return alert('Access Restricted: Inventory Staff can access Products, Scanner, Stock & Purchases.');
+      }
+
+      document.querySelectorAll('.app-page').forEach(el => el.classList.add('hidden'));
+      const target = document.getElementById('page-' + pageId);
+      if (target) target.classList.remove('hidden');
+
+      document.getElementById('page-title').textContent = PAGE_TITLES[pageId] || 'Paradise AI';
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.dataset.page === pageId;
+        btn.className = active
+          ? 'nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold bg-emerald-600 text-white'
+          : 'nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-300 hover:bg-navy-800';
+      });
+      refreshAllViews();
+    }
+
+    function toggleMobileMoreMenu() {
+      document.getElementById('mobile-more-drawer').classList.toggle('hidden');
+    }
+
+    function refreshAllViews() {
+      if (!currentShopId) return;
+      renderDashboard();
+      renderPosCatalog();
+      renderPosCart();
+      renderProductsTable();
+      renderInventoryPage();
+      renderSchemesPage();
+      renderPurchasesPage();
+      renderCustomersList();
+      renderReturnsPage();
+      renderReportsPage();
+      renderSettingsPage();
+      renderNotifications();
+      lucide.createIcons();
+    }
+
+    /*************************************************************************
+     * REAL CAMERA BARCODE SCANNER (html5-qrcode + Torch + OpenFoodFacts Lookup)
+     *************************************************************************/
+    function openBarcodeScanner(mode = 'lookup') {
+      scannerMode = mode;
+      const labels = {
+        lookup: 'Lookup Product or Auto-Add New Barcode',
+        pos: 'Scan Item Directly Into POS Cart',
+        purchase: 'Scan Incoming Purchase Item'
+      };
+      document.getElementById('scanner-mode-label').textContent = labels[mode] || labels.lookup;
+      document.getElementById('manual-barcode-input').value = '';
+      document.getElementById('scanner-status-msg').textContent = 'Requesting camera permission...';
+      document.getElementById('scanner-modal').classList.remove('hidden');
+
+      try {
+        scannerInstance = new Html5Qrcode('barcode-reader');
+        scannerInstance.start(
+          { facingMode: 'environment' },
+          {
+            fps: 10,
+            qrbox: { width: 250, height: 140 },
+            formatsToSupport: [
+              Html5QrcodeSupportedFormats.EAN_13,
+              Html5QrcodeSupportedFormats.EAN_8,
+              Html5QrcodeSupportedFormats.UPC_A,
+              Html5QrcodeSupportedFormats.UPC_E,
+              Html5QrcodeSupportedFormats.CODE_128
+            ]
+          },
+          (decodedText) => {
+            handleDetectedBarcode(decodedText);
+          },
+          () => {}
+        ).then(() => {
+          document.getElementById('scanner-status-msg').textContent = 'Camera active. Align retail barcode inside the box.';
+          try {
+            const caps = scannerInstance.getRunningTrackCameraCapabilities();
+            if (caps && caps.torchFeature && caps.torchFeature().isSupported()) {
+              document.getElementById('torch-toggle-btn').classList.remove('hidden');
+            }
+          } catch (e) {}
+        }).catch(err => {
+          document.getElementById('scanner-status-msg').innerHTML =
+            '<span class="text-rose-600 font-bold">Camera access unavailable or denied.</span> Please allow camera permissions in browser settings or enter the barcode manually below.';
+        });
+      } catch (e) {
+        document.getElementById('scanner-status-msg').textContent = 'Enter barcode manually below.';
+      }
+    }
+
+    function toggleScannerTorch() {
+      if (!scannerInstance) return;
+      torchEnabled = !torchEnabled;
+      try {
+        scannerInstance.applyVideoConstraints({ advanced: [{ torch: torchEnabled }] });
+      } catch (e) {
+        alert('Flashlight not supported on this camera.');
+      }
+    }
+
+    function closeBarcodeScanner() {
+      document.getElementById('scanner-modal').classList.add('hidden');
+      document.getElementById('torch-toggle-btn').classList.add('hidden');
+      torchEnabled = false;
+      if (scannerInstance) {
+        scannerInstance.stop().then(() => scannerInstance.clear()).catch(() => {});
+        scannerInstance = null;
+      }
+    }
+
+    async function handleDetectedBarcode(rawCode) {
+      const code = (rawCode || '').trim();
+      if (!code) return;
+      closeBarcodeScanner();
+
+      const sdb = getShopDB();
+      const found = sdb.products.find(p => !p.archived && (p.barcode === code || p.sku.toLowerCase() === code.toLowerCase()));
+
+      if (scannerMode === 'pos') {
+        if (found) {
+          addToPosCart(found.id);
+          navigate('pos');
+        } else {
+          if (confirm(`Barcode ${code} not found in catalog. Add this new product now?`)) {
+            openProductModal(null, code);
+          }
+        }
+        return;
+      }
+
+      if (scannerMode === 'purchase') {
+        if (found) {
+          navigate('purchases');
+          document.getElementById('pur-item-select').value = found.id;
+          document.getElementById('pur-item-qty').focus();
+        } else {
+          if (confirm(`Barcode ${code} is new. Register product first?`)) {
+            openProductModal(null, code);
+          }
+        }
+        return;
+      }
+
+      // Default 'lookup' mode
+      if (found) {
+        openProductModal(found.id);
+      } else {
+        openProductModal(null, code);
+        fetchOpenFoodFactsByBarcode();
+      }
+    }
+
+    async function fetchOpenFoodFactsByBarcode() {
+      const code = document.getElementById('p-barcode').value.trim();
+      if (!code) return;
+      try {
+        const res = await fetch(`https://world.openfoodfacts.org/api/v0/product/${encodeURIComponent(code)}.json`);
+        const data = await res.json();
+        if (data && data.status === 1 && data.product) {
+          if (!document.getElementById('p-name').value && data.product.product_name) {
+            document.getElementById('p-name').value = data.product.product_name;
+          }
+          if (!document.getElementById('p-brand').value && data.product.brands) {
+            document.getElementById('p-brand').value = data.product.brands.split(',')[0];
+          }
+          if (!document.getElementById('p-image').value && data.product.image_front_small_url) {
+            document.getElementById('p-image').value = data.product.image_front_small_url;
+          }
+        }
+      } catch (e) {
+        // Offline or external API unavailable — leave fields clean for manual entry without inventing values
+      }
+    }
+
+    /*************************************************************************
+     * PRODUCT MANAGEMENT (CRUD, VARIANTS, EXCEL/CSV IMPORT & EXPORT)
+     *************************************************************************/
+    function openProductModal(productId = null, prefillBarcode = '') {
+      const sdb = getShopDB();
+      document.getElementById('p-supplier').innerHTML = '<option value="">-- Select Supplier --</option>' +
+        sdb.suppliers.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+
+      if (productId) {
+        const p = sdb.products.find(x => x.id === productId);
+        if (!p) return;
+        document.getElementById('product-modal-title').textContent = 'Edit Product Details';
+        document.getElementById('prod-edit-id').value = p.id;
+        document.getElementById('p-name').value = p.name;
+        document.getElementById('p-barcode').value = p.barcode || '';
+        document.getElementById('p-sku').value = p.sku || '';
+        document.getElementById('p-category').value = p.category || '';
+        document.getElementById('p-brand').value = p.brand || '';
+        document.getElementById('p-cost').value = p.costPrice;
+        document.getElementById('p-price').value = p.sellPrice;
+        document.getElementById('p-mrp').value = p.mrp || p.sellPrice;
+        document.getElementById('p-stock').value = p.stock;
+        document.getElementById('p-min-stock').value = p.minStock || 5;
+        document.getElementById('p-unit').value = p.unit || 'pcs';
+        document.getElementById('p-variant').value = p.variant || '';
+        document.getElementById('p-gst').value = p.gst ?? 0;
+        document.getElementById('p-supplier').value = p.supplierId || '';
+        document.getElementById('p-batch').value = p.batch || '';
+        document.getElementById('p-mfg').value = p.mfgDate || '';
+        document.getElementById('p-expiry').value = p.expiryDate || '';
+        document.getElementById('p-image').value = p.image || '';
+        document.getElementById('p-desc').value = p.desc || '';
+      } else {
+        document.getElementById('product-modal-title').textContent = prefillBarcode ? `New Scanned Product (${prefillBarcode})` : 'Add New Product';
+        document.getElementById('prod-edit-id').value = '';
+        ['p-name','p-sku','p-category','p-brand','p-cost','p-price','p-mrp','p-variant','p-batch','p-mfg','p-expiry','p-image','p-desc'].forEach(id => document.getElementById(id).value = '');
+        document.getElementById('p-barcode').value = prefillBarcode;
+        document.getElementById('p-stock').value = '0';
+        document.getElementById('p-min-stock').value = '10';
+        document.getElementById('p-unit').value = 'pcs';
+        document.getElementById('p-gst').value = '18';
+      }
+      document.getElementById('product-modal').classList.remove('hidden');
+    }
+
+    function closeProductModal() {
+      document.getElementById('product-modal').classList.add('hidden');
+    }
+
+    function saveProductForm() {
+      const name = document.getElementById('p-name').value.trim();
+      const costPrice = parseFloat(document.getElementById('p-cost').value);
+      const sellPrice = parseFloat(document.getElementById('p-price').value);
+      const stock = parseInt(document.getElementById('p-stock').value || '0', 10);
+
+      if (!name || isNaN(costPrice) || isNaN(sellPrice)) {
+        return alert('Please fill Product Name, Purchase Price, and Selling Price.');
+      }
+
+      const sdb = getShopDB();
+      const editId = document.getElementById('prod-edit-id').value;
+      const payload = {
+        name,
+        barcode: document.getElementById('p-barcode').value.trim(),
+        sku: document.getElementById('p-sku').value.trim() || ('SKU-' + Math.floor(1000 + Math.random() * 9000)),
+        category: document.getElementById('p-category').value.trim() || 'General',
+        brand: document.getElementById('p-brand').value.trim(),
+        supplierId: document.getElementById('p-supplier').value,
+        costPrice,
+        sellPrice,
+        mrp: parseFloat(document.getElementById('p-mrp').value) || sellPrice,
+        stock,
+        minStock: parseInt(document.getElementById('p-min-stock').value || '5', 10),
+        unit: document.getElementById('p-unit').value,
+        variant: document.getElementById('p-variant').value.trim(),
+        gst: parseFloat(document.getElementById('p-gst').value || '0'),
+        batch: document.getElementById('p-batch').value.trim(),
+        mfgDate: document.getElementById('p-mfg').value,
+        expiryDate: document.getElementById('p-expiry').value,
+        image: document.getElementById('p-image').value.trim(),
+        desc: document.getElementById('p-desc').value.trim(),
+        archived: false
+      };
+
+      if (editId) {
+        const idx = sdb.products.findIndex(p => p.id === editId);
+        if (idx > -1) {
+          const prevStock = sdb.products[idx].stock;
+          sdb.products[idx] = { ...sdb.products[idx], ...payload };
+          if (prevStock !== stock) {
+            sdb.stockMovements.unshift({
+              id: 'MOV-' + Date.now(),
+              timestamp: getISTDateTimeString(),
+              productId: editId,
+              productName: name,
+              type: 'Manual Edit',
+              added: stock > prevStock ? stock - prevStock : 0,
+              removed: stock < prevStock ? prevStock - stock : 0,
+              prevStock,
+              newStock: stock,
+              ref: 'EDIT',
+              user: currentUser.name
+            });
+          }
+          logAudit('Product Updated', `${name} (${payload.barcode || payload.sku})`);
+        }
+      } else {
+        const newId = 'PRD-' + Date.now();
+        sdb.products.unshift({ id: newId, createdAt: getISODateIST(0), ...payload });
+        if (stock > 0) {
+          sdb.stockMovements.unshift({
+            id: 'MOV-' + Date.now(),
+            timestamp: getISTDateTimeString(),
+            productId: newId,
+            productName: name,
+            type: 'Opening Stock',
+            added: stock,
+            removed: 0,
+            prevStock: 0,
+            newStock: stock,
+            ref: 'NEW',
+            user: currentUser.name
+          });
+        }
+        logAudit('Product Added', `${name} (Stock: ${stock})`);
+      }
+
+      commitShopDB(sdb);
+      closeProductModal();
+      refreshAllViews();
+    }
+
+    function archiveProduct(id) {
+      if (!confirm('Archive this product? It will be hidden from POS and active catalog while keeping past bill history intact.')) return;
+      const sdb = getShopDB();
+      const p = sdb.products.find(x => x.id === id);
+      if (p) {
+        p.archived = true;
+        commitShopDB(sdb);
+        logAudit('Product Archived', p.name);
+        refreshAllViews();
+      }
+    }
+
+    function renderProductsTable() {
+      const sdb = getShopDB();
+      const q = (document.getElementById('prod-search').value || '').toLowerCase();
+      const catFilter = document.getElementById('prod-cat-filter').value;
+      const stockFilter = document.getElementById('prod-stock-filter').value;
+
+      const activeProducts = sdb.products.filter(p => !p.archived);
+      const cats = [...new Set(activeProducts.map(p => p.category))];
+      const catSelect = document.getElementById('prod-cat-filter');
+      const prevCat = catSelect.value;
+      catSelect.innerHTML = '<option value="">All Categories</option>' + cats.map(c => `<option value="${c}">${c}</option>`).join('');
+      catSelect.value = prevCat;
+
+      const today = new Date();
+      const filtered = activeProducts.filter(p => {
+        const matchQ = !q || p.name.toLowerCase().includes(q) || (p.barcode && p.barcode.includes(q)) || (p.sku && p.sku.toLowerCase().includes(q)) || (p.brand && p.brand.toLowerCase().includes(q));
+        const matchCat = !catFilter || p.category === catFilter;
+        let matchStock = true;
+        if (stockFilter === 'low') matchStock = p.stock > 0 && p.stock <= p.minStock;
+        if (stockFilter === 'out') matchStock = p.stock <= 0;
+        if (stockFilter === 'expiring') {
+          if (!p.expiryDate) matchStock = false;
+          else {
+            const diffDays = (new Date(p.expiryDate) - today) / 86400000;
+            matchStock = diffDays <= 90;
+          }
+        }
+        return matchQ && matchCat && matchStock;
+      });
+
+      const tbody = document.getElementById('products-table-body');
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="p-8 text-center text-slate-500">No products match your filter.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(p => {
+        const stockBadge = p.stock <= 0
+          ? `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 font-bold text-xs">Out (0)</span>`
+          : p.stock <= p.minStock
+            ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold text-xs">Low (${p.stock} ${p.unit})</span>`
+            : `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-xs">${p.stock} ${p.unit}</span>`;
+
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="p-3.5">
+              <div class="font-bold text-navy-900">${p.name}</div>
+              <div class="text-xs text-slate-500">${p.brand || 'Generic'} ${p.variant ? '• ' + p.variant : ''} • GST ${p.gst}%</div>
+            </td>
+            <td class="p-3.5 font-mono text-xs">
+              <div>${p.barcode || '—'}</div>
+              <div class="text-slate-400">${p.sku}</div>
+            </td>
+            <td class="p-3.5 text-xs font-medium">${p.category}</td>
+            <td class="p-3.5 text-xs">
+              <div>Buy: <strong>${formatINR(p.costPrice)}</strong></div>
+              <div class="text-emerald-700">Sell: <strong>${formatINR(p.sellPrice)}</strong> <span class="text-slate-400 line-through">${formatINR(p.mrp)}</span></div>
+            </td>
+            <td class="p-3.5">${stockBadge}</td>
+            <td class="p-3.5 text-xs text-slate-600">
+              <div>${p.batch || '—'}</div>
+              <div>${p.expiryDate || 'No Expiry'}</div>
+            </td>
+            <td class="p-3.5 text-right space-x-1">
+              <button onclick="openProductModal('${p.id}')" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 rounded-lg text-xs font-bold text-navy-900">Edit</button>
+              <button onclick="archiveProduct('${p.id}')" class="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 rounded-lg text-xs font-bold text-rose-700">Archive</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function exportProductsExcel() {
+      const sdb = getShopDB();
+      const rows = sdb.products.filter(p => !p.archived).map(p => ({
+        Name: p.name, Barcode: p.barcode, SKU: p.sku, Category: p.category, Brand: p.brand,
+        PurchasePrice: p.costPrice, SellingPrice: p.sellPrice, MRP: p.mrp, Stock: p.stock,
+        MinStock: p.minStock, Unit: p.unit, Variant: p.variant, GST: p.gst, Batch: p.batch, ExpiryDate: p.expiryDate
+      }));
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Products');
+      XLSX.writeFile(wb, `${sdb.meta.name.replace(/\s+/g, '_')}_Products.xlsx`);
+    }
+
+    function importProductsFile(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const wb = XLSX.read(e.target.result, { type: 'binary' });
+        const sheet = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(sheet);
+        const sdb = getShopDB();
+        let addedCount = 0;
+        rows.forEach(r => {
+          if (!r.Name) return;
+          sdb.products.unshift({
+            id: 'PRD-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+            name: String(r.Name),
+            barcode: r.Barcode ? String(r.Barcode) : '',
+            sku: r.SKU ? String(r.SKU) : 'IMP-' + Math.floor(1000 + Math.random() * 9000),
+            category: r.Category || 'General',
+            brand: r.Brand || '',
+            costPrice: Number(r.PurchasePrice || 0),
+            sellPrice: Number(r.SellingPrice || 0),
+            mrp: Number(r.MRP || r.SellingPrice || 0),
+            stock: parseInt(r.Stock || 0, 10),
+            minStock: parseInt(r.MinStock || 5, 10),
+            unit: r.Unit || 'pcs',
+            variant: r.Variant || '',
+            gst: Number(r.GST || 0),
+            batch: r.Batch || '',
+            expiryDate: r.ExpiryDate || '',
+            createdAt: getISODateIST(0),
+            archived: false
+          });
+          addedCount++;
+        });
+        commitShopDB(sdb);
+        logAudit('Bulk Import', `Imported ${addedCount} products from ${file.name}`);
+        alert(`Successfully imported ${addedCount} products!`);
+        refreshAllViews();
+      };
+      reader.readAsBinaryString(file);
+    }
+
+    /*************************************************************************
+     * POS BILLING SYSTEM & AUTOMATIC SCHEME ENGINE
+     *************************************************************************/
+    let activePosCategory = 'ALL';
+
+    function renderPosCatalog() {
+      const sdb = getShopDB();
+      const activeProducts = sdb.products.filter(p => !p.archived);
+      const cats = ['ALL', ...new Set(activeProducts.map(p => p.category))];
+
+      document.getElementById('pos-category-pills').innerHTML = cats.map(c => `
+        <button onclick="activePosCategory='${c}'; renderPosCatalog()" class="px-3 py-1 rounded-full text-xs font-bold shrink-0 ${activePosCategory === c ? 'bg-navy-900 text-white' : 'bg-slate-100 text-slate-700'}">
+          ${c}
+        </button>
+      `).join('');
+
+      document.getElementById('pos-customer-select').innerHTML = '<option value="">Walk-in Customer</option>' +
+        sdb.customers.map(c => `<option value="${c.id}">${c.name} (${c.phone}) • Udhaar: ₹${c.creditBalance}</option>`).join('');
+
+      const q = (document.getElementById('pos-search-input').value || '').toLowerCase();
+      const filtered = activeProducts.filter(p => {
+        const matchCat = activePosCategory === 'ALL' || p.category === activePosCategory;
+        const matchQ = !q || p.name.toLowerCase().includes(q) || (p.barcode && p.barcode.includes(q)) || (p.sku && p.sku.toLowerCase().includes(q));
+        return matchCat && matchQ;
+      });
+
+      document.getElementById('pos-product-grid').innerHTML = filtered.map(p => `
+        <button onclick="addToPosCart('${p.id}')" class="bg-white hover:border-emerald-500 border border-slate-200 rounded-2xl p-3 text-left shadow-sm transition flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between gap-1 mb-1">
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${p.stock <= 0 ? 'bg-rose-100 text-rose-700' : 'bg-emerald-50 text-emerald-700'}">
+                ${p.stock} ${p.unit}
+              </span>
+              <span class="text-[10px] text-slate-400 font-mono">${p.sku}</span>
+            </div>
+            <div class="font-bold text-navy-900 text-xs line-clamp-2">${p.name}</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">${p.variant || p.category}</div>
+          </div>
+          <div class="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between">
+            <span class="font-extrabold text-emerald-600 text-sm">${formatINR(p.sellPrice)}</span>
+            <span class="w-6 h-6 rounded-lg bg-navy-900 text-white flex items-center justify-center text-xs font-bold">+</span>
+          </div>
+        </button>
+      `).join('');
+    }
+
+    function addToPosCart(productId) {
+      const sdb = getShopDB();
+      const product = sdb.products.find(p => p.id === productId);
+      if (!product) return;
+
+      const existing = posCart.find(item => item.productId === productId);
+      const nextQty = (existing ? existing.qty : 0) + 1;
+
+      if (!sdb.settings.allowNegativeStock && nextQty > product.stock) {
+        return alert(`Insufficient stock for ${product.name}. Available: ${product.stock} ${product.unit}.`);
+      }
+
+      if (existing) {
+        existing.qty = nextQty;
+      } else {
+        posCart.push({
+          productId: product.id,
+          name: product.name,
+          sellPrice: product.sellPrice,
+          costPrice: product.costPrice,
+          gst: product.gst || 0,
+          qty: 1
+        });
+      }
+      renderPosCart();
+    }
+
+    function updatePosCartQty(productId, delta) {
+      const sdb = getShopDB();
+      const product = sdb.products.find(p => p.id === productId);
+      const idx = posCart.findIndex(i => i.productId === productId);
+      if (idx === -1) return;
+
+      const nextQty = posCart[idx].qty + delta;
+      if (nextQty <= 0) {
+        posCart.splice(idx, 1);
+      } else {
+        if (!sdb.settings.allowNegativeStock && product && nextQty > product.stock) {
+          return alert(`Only ${product.stock} left in stock.`);
+        }
+        posCart[idx].qty = nextQty;
+      }
+      renderPosCart();
+    }
+
+    function clearPosCart() {
+      posCart = [];
+      document.getElementById('pos-extra-discount').value = 0;
+      renderPosCart();
+    }
+
+    function selectPaymentMethod(method) {
+      selectedPaymentMethod = method;
+      document.querySelectorAll('.pay-btn').forEach(btn => {
+        btn.className = btn.textContent.trim() === method
+          ? 'pay-btn py-2 rounded-lg text-xs font-bold bg-navy-900 text-white'
+          : 'pay-btn py-2 rounded-lg text-xs font-bold bg-white border border-slate-300 text-slate-700';
+      });
+    }
+
+    function evaluateApplicableSchemes(cart, subtotal) {
+      const sdb = getShopDB();
+      const today = getISODateIST(0);
+      let totalSchemeDiscount = 0;
+      const appliedMessages = [];
+
+      sdb.schemes.filter(s => s.active && (!s.startDate || s.startDate <= today) && (!s.endDate || s.endDate >= today)).forEach(sch => {
+        if (sch.type === 'BOGO' && sch.targetProductId !== 'ALL') {
+          const item = cart.find(c => c.productId === sch.targetProductId);
+          const groupSize = sch.minQty + sch.value;
+          if (item && item.qty >= groupSize) {
+            const freeUnits = Math.floor(item.qty / groupSize) * sch.value;
+            const disc = Math.min(freeUnits * item.sellPrice, sch.maxDiscount || 99999);
+            if (disc > 0) {
+              totalSchemeDiscount += disc;
+              appliedMessages.push(`${sch.name} (-${formatINR(disc)})`);
+            }
+          }
+        } else if (sch.type === 'QTY_PCT' && sch.targetProductId !== 'ALL') {
+          const item = cart.find(c => c.productId === sch.targetProductId);
+          if (item && item.qty >= sch.minQty) {
+            const disc = Math.min((item.qty * item.sellPrice * sch.value) / 100, sch.maxDiscount || 99999);
+            if (disc > 0) {
+              totalSchemeDiscount += disc;
+              appliedMessages.push(`${sch.name} (-${formatINR(disc)})`);
+            }
+          }
+        } else if (sch.type === 'CART_FLAT' && sch.targetProductId === 'ALL') {
+          if (subtotal >= sch.minQty) {
+            const disc = Math.min(sch.value, sch.maxDiscount || 99999);
+            totalSchemeDiscount += disc;
+            appliedMessages.push(`${sch.name} (-${formatINR(disc)})`);
+          }
+        }
+      });
+
+      return { totalSchemeDiscount, appliedMessages };
+    }
+
+    function recalculatePosTotals() {
+      const subtotal = posCart.reduce((acc, item) => acc + item.sellPrice * item.qty, 0);
+      const { totalSchemeDiscount, appliedMessages } = evaluateApplicableSchemes(posCart, subtotal);
+      const extraDiscount = Math.max(0, parseFloat(document.getElementById('pos-extra-discount').value || '0'));
+      const totalDiscount = Math.min(subtotal, totalSchemeDiscount + extraDiscount);
+      const grandTotal = Math.max(0, subtotal - totalDiscount);
+
+      // Compute GST component cleanly
+      const gstAmount = posCart.reduce((acc, item) => {
+        const line = item.sellPrice * item.qty;
+        return acc + (line - line / (1 + (item.gst || 0) / 100));
+      }, 0);
+
+      document.getElementById('pos-subtotal').textContent = formatINR(subtotal);
+      document.getElementById('pos-scheme-discount').textContent = '-' + formatINR(totalSchemeDiscount);
+      document.getElementById('pos-gst-total').textContent = formatINR(gstAmount);
+      document.getElementById('pos-grand-total').textContent = formatINR(grandTotal);
+      document.getElementById('cust-display-total').textContent = formatINR(grandTotal);
+      document.getElementById('cust-display-items').textContent = `${posCart.reduce((a, b) => a + b.qty, 0)} items • Saved ${formatINR(totalDiscount)}`;
+
+      const schemeBanner = document.getElementById('pos-applied-schemes');
+      if (appliedMessages.length > 0) {
+        schemeBanner.classList.remove('hidden');
+        schemeBanner.innerHTML = `<div class="text-xs font-bold text-emerald-800">🎉 Auto Schemes Applied: ${appliedMessages.join(' | ')}</div>`;
+      } else {
+        schemeBanner.classList.add('hidden');
+      }
+
+      return { subtotal, totalSchemeDiscount, extraDiscount, gstAmount, grandTotal };
+    }
+
+    function renderPosCart() {
+      const container = document.getElementById('pos-cart-items');
+      if (posCart.length === 0) {
+        container.innerHTML = `<div class="py-8 text-center text-xs text-slate-400">Cart is empty. Tap products or scan barcode to add.</div>`;
+      } else {
+        container.innerHTML = posCart.map(item => `
+          <div class="py-2 flex items-center justify-between gap-2">
+            <div class="min-w-0 flex-1">
+              <div class="font-bold text-xs text-navy-900 truncate">${item.name}</div>
+              <div class="text-[11px] text-slate-500">${formatINR(item.sellPrice)} × ${item.qty}</div>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button onclick="updatePosCartQty('${item.productId}', -1)" class="w-7 h-7 rounded-lg bg-slate-100 font-bold text-navy-900">-</button>
+              <span class="w-6 text-center text-xs font-bold">${item.qty}</span>
+              <button onclick="updatePosCartQty('${item.productId}', 1)" class="w-7 h-7 rounded-lg bg-slate-100 font-bold text-navy-900">+</button>
+            </div>
+            <div class="w-16 text-right font-bold text-xs text-navy-900">${formatINR(item.sellPrice * item.qty)}</div>
+          </div>
+        `).join('');
+      }
+      recalculatePosTotals();
+    }
+
+    function completePosSale() {
+      if (posCart.length === 0) return alert('Add at least one product to complete a sale.');
+      const sdb = getShopDB();
+      const totals = recalculatePosTotals();
+      const customerId = document.getElementById('pos-customer-select').value;
+      const customer = sdb.customers.find(c => c.id === customerId);
+
+      if (selectedPaymentMethod === 'Credit' && !customer) {
+        return alert('Please select a Customer from the dropdown for Credit (Udhaar) sales.');
+      }
+
+      // Verify stock availability atomically before committing
+      if (!sdb.settings.allowNegativeStock) {
+        for (const item of posCart) {
+          const prod = sdb.products.find(p => p.id === item.productId);
+          if (!prod || prod.stock < item.qty) {
+            return alert(`Cannot complete sale: ${item.name} has insufficient stock.`);
+          }
+        }
+      }
+
+      const billNo = 'BILL-' + (1001 + sdb.sales.length);
+      let cogsTotal = 0;
+
+      // Deduct stock & log movements
+      const saleItems = posCart.map(item => {
+        const prod = sdb.products.find(p => p.id === item.productId);
+        const prevStock = prod.stock;
+        prod.stock = prevStock - item.qty;
+        cogsTotal += item.costPrice * item.qty;
+
+        sdb.stockMovements.unshift({
+          id: 'MOV-' + Date.now() + '-' + item.productId,
+          timestamp: getISTDateTimeString(),
+          productId: prod.id,
+          productName: prod.name,
+          type: 'Sale',
+          added: 0,
+          removed: item.qty,
+          prevStock,
+          newStock: prod.stock,
+          ref: billNo,
+          user: currentUser.name
+        });
+
+        return {
+          productId: prod.id,
+          name: prod.name,
+          qty: item.qty,
+          costPrice: item.costPrice,
+          sellPrice: item.sellPrice,
+          gst: item.gst,
+          lineTotal: item.sellPrice * item.qty
+        };
+      });
+
+      const saleRecord = {
+        id: billNo,
+        dateISO: getISODateIST(0),
+        timestamp: getISTDateTimeString(),
+        customerId: customer ? customer.id : '',
+        customerName: customer ? customer.name : 'Walk-in Customer',
+        items: saleItems,
+        subtotal: totals.subtotal,
+        schemeDiscount: totals.totalSchemeDiscount,
+        extraDiscount: totals.extraDiscount,
+        gstAmount: totals.gstAmount,
+        grandTotal: totals.grandTotal,
+        cogsTotal,
+        paymentMethod: selectedPaymentMethod,
+        cashier: currentUser.name
+      };
+
+      sdb.sales.unshift(saleRecord);
+
+      if (customer) {
+        customer.totalSpent += totals.grandTotal;
+        customer.loyaltyPoints += Math.floor(totals.grandTotal / 100);
+        if (selectedPaymentMethod === 'Credit') {
+          customer.creditBalance += totals.grandTotal;
+        }
+      }
+
+      commitShopDB(sdb);
+      logAudit('POS Sale Completed', `${billNo} • ${formatINR(totals.grandTotal)} (${selectedPaymentMethod})`);
+      showReceiptModal(saleRecord);
+      clearPosCart();
+      refreshAllViews();
+    }
+
+    function showReceiptModal(sale) {
+      const sdb = getShopDB();
+      document.getElementById('print-receipt-area').innerHTML = `
+        <div class="text-center border-b border-dashed border-slate-300 pb-2">
+          <div class="font-bold text-sm uppercase">${sdb.meta.name}</div>
+          ${sdb.meta.gstin ? `<div>GSTIN: ${sdb.meta.gstin}</div>` : ''}
+          <div>Bill No: <strong>${sale.id}</strong></div>
+          <div>${sale.timestamp}</div>
+          <div>Customer: ${sale.customerName}</div>
+        </div>
+        <div class="py-2 border-b border-dashed border-slate-300 space-y-1">
+          ${sale.items.map(i => `
+            <div class="flex justify-between">
+              <span>${i.name} x${i.qty}</span>
+              <span>${formatINR(i.lineTotal)}</span>
+            </div>
+          `).join('')}
+        </div>
+        <div class="space-y-1 pt-1">
+          <div class="flex justify-between"><span>Subtotal:</span><span>${formatINR(sale.subtotal)}</span></div>
+          <div class="flex justify-between"><span>Total Savings:</span><span>-${formatINR(sale.schemeDiscount + sale.extraDiscount)}</span></div>
+          <div class="flex justify-between"><span>GST Included:</span><span>${formatINR(sale.gstAmount)}</span></div>
+          <div class="flex justify-between font-bold text-sm pt-1 border-t border-slate-300">
+            <span>GRAND TOTAL:</span><span>${formatINR(sale.grandTotal)}</span>
+          </div>
+          <div class="text-center pt-2 text-[11px]">Paid via ${sale.paymentMethod} • Powered by Paradise AI</div>
+        </div>
+      `;
+      document.getElementById('receipt-modal').classList.remove('hidden');
+    }
+
+    /*************************************************************************
+     * INVENTORY ADJUSTMENTS & STOCK MOVEMENT LEDGER
+     *************************************************************************/
+    function renderInventoryPage() {
+      const sdb = getShopDB();
+      const active = sdb.products.filter(p => !p.archived);
+      document.getElementById('adj-product-id').innerHTML = active.map(p => `<option value="${p.id}">${p.name} (Current: ${p.stock} ${p.unit})</option>`).join('');
+
+      // FEFO Expiry List
+      const today = new Date();
+      const expiring = active
+        .filter(p => p.expiryDate)
+        .map(p => ({ ...p, daysLeft: Math.ceil((new Date(p.expiryDate) - today) / 86400000) }))
+        .filter(p => p.daysLeft <= 90)
+        .sort((a, b) => a.daysLeft - b.daysLeft);
+
+      document.getElementById('fefo-expiry-list').innerHTML = expiring.length === 0
+        ? '<div class="text-xs text-slate-400 py-4 text-center">No products expiring within 90 days.</div>'
+        : expiring.map(p => `
+          <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between text-xs">
+            <div>
+              <div class="font-bold text-navy-900">${p.name} (Batch: ${p.batch || 'N/A'})</div>
+              <div class="text-amber-800">Expires: ${p.expiryDate} (${p.daysLeft <= 0 ? 'EXPIRED' : p.daysLeft + ' days left'})</div>
+            </div>
+            <span class="font-bold text-navy-900">${p.stock} ${p.unit}</span>
+          </div>
+        `).join('');
+
+      // Movements Table
+      document.getElementById('stock-movements-body').innerHTML = sdb.stockMovements.slice(0, 60).map(m => `
+        <tr>
+          <td class="p-3 text-slate-500">${m.timestamp}</td>
+          <td class="p-3 font-bold text-navy-900">${m.productName}</td>
+          <td class="p-3"><span class="px-2 py-0.5 rounded bg-slate-100 font-semibold">${m.type}</span></td>
+          <td class="p-3 text-emerald-600 font-bold">${m.added > 0 ? '+' + m.added : '—'}</td>
+          <td class="p-3 text-rose-600 font-bold">${m.removed > 0 ? '-' + m.removed : '—'}</td>
+          <td class="p-3 font-mono">${m.prevStock} → <strong>${m.newStock}</strong></td>
+          <td class="p-3 font-mono text-slate-500">${m.ref}</td>
+          <td class="p-3 text-slate-600">${m.user}</td>
+        </tr>
+      `).join('');
+    }
+
+    function submitStockAdjustment() {
+      const prodId = document.getElementById('adj-product-id').value;
+      const type = document.getElementById('adj-type').value;
+      const qty = parseInt(document.getElementById('adj-qty').value || '0', 10);
+      const note = document.getElementById('adj-note').value.trim();
+      if (!prodId || qty <= 0) return alert('Enter a valid quantity.');
+
+      const sdb = getShopDB();
+      const prod = sdb.products.find(p => p.id === prodId);
+      if (!prod) return;
+
+      const isAddition = type === 'Found';
+      const prevStock = prod.stock;
+      const newStock = isAddition ? prevStock + qty : Math.max(0, prevStock - qty);
+      prod.stock = newStock;
+
+      sdb.stockMovements.unshift({
+        id: 'MOV-' + Date.now(),
+        timestamp: getISTDateTimeString(),
+        productId: prod.id,
+        productName: prod.name,
+        type: `Adjustment (${type})`,
+        added: isAddition ? qty : 0,
+        removed: isAddition ? 0 : qty,
+        prevStock,
+        newStock,
+        ref: note || type.toUpperCase(),
+        user: currentUser.name
+      });
+
+      commitShopDB(sdb);
+      logAudit('Stock Adjustment', `${prod.name}: ${type} (${qty}) — ${note}`);
+      document.getElementById('adj-note').value = '';
+      refreshAllViews();
+    }
+
+    function toggleNegativeStock(allowed) {
+      const sdb = getShopDB();
+      sdb.settings.allowNegativeStock = allowed;
+      commitShopDB(sdb);
+      logAudit('Inventory Policy Changed', `Allow Negative Stock: ${allowed}`);
+    }
+
+    /*************************************************************************
+     * SCHEMES & PARADISE AI SMART SCHEMES ENGINE
+     *************************************************************************/
+    function renderSchemesPage() {
+      const sdb = getShopDB();
+      document.getElementById('sch-target').innerHTML = '<option value="ALL">Entire Cart / All Products</option>' +
+        sdb.products.filter(p => !p.archived).map(p => `<option value="${p.id}">${p.name} (₹${p.sellPrice})</option>`).join('');
+
+      if (!document.getElementById('sch-start').value) {
+        document.getElementById('sch-start').value = getISODateIST(0);
+        document.getElementById('sch-end').value = getISODateIST(30);
+      }
+
+      document.getElementById('schemes-list').innerHTML = sdb.schemes.length === 0
+        ? '<div class="text-xs text-slate-400">No schemes created yet.</div>'
+        : sdb.schemes.map(s => `
+          <div class="p-3 rounded-xl border border-slate-200 flex items-center justify-between gap-2">
+            <div>
+              <div class="font-bold text-sm text-navy-900">${s.name}</div>
+              <div class="text-xs text-slate-500">Type: ${s.type} • Valid: ${s.startDate} to ${s.endDate}</div>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="toggleSchemeStatus('${s.id}')" class="px-2.5 py-1 rounded-lg text-xs font-bold ${s.active ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'}">
+                ${s.active ? 'Active' : 'Paused'}
+              </button>
+              <button onclick="deleteScheme('${s.id}')" class="text-xs text-rose-600 font-bold">Delete</button>
+            </div>
+          </div>
+        `).join('');
+
+      generateSmartSchemeSuggestions();
+    }
+
+    function saveNewScheme() {
+      const name = document.getElementById('sch-name').value.trim();
+      if (!name) return alert('Enter scheme name.');
+      const sdb = getShopDB();
+      sdb.schemes.unshift({
+        id: 'SCH-' + Date.now(),
+        name,
+        type: document.getElementById('sch-type').value,
+        targetProductId: document.getElementById('sch-target').value,
+        minQty: parseFloat(document.getElementById('sch-min').value || '1'),
+        value: parseFloat(document.getElementById('sch-val').value || '1'),
+        maxDiscount: parseFloat(document.getElementById('sch-max').value || '500'),
+        startDate: document.getElementById('sch-start').value,
+        endDate: document.getElementById('sch-end').value,
+        active: true
+      });
+      commitShopDB(sdb);
+      logAudit('Scheme Created', name);
+      document.getElementById('sch-name').value = '';
+      refreshAllViews();
+    }
+
+    function toggleSchemeStatus(id) {
+      const sdb = getShopDB();
+      const s = sdb.schemes.find(x => x.id === id);
+      if (s) { s.active = !s.active; commitShopDB(sdb); refreshAllViews(); }
+    }
+
+    function deleteScheme(id) {
+      const sdb = getShopDB();
+      sdb.schemes = sdb.schemes.filter(x => x.id !== id);
+      commitShopDB(sdb);
+      refreshAllViews();
+    }
+
+    function generateSmartSchemeSuggestions() {
+      const sdb = getShopDB();
+      const today = new Date();
+      const suggestions = [];
+
+      sdb.products.filter(p => !p.archived && p.stock > 0).forEach(p => {
+        const margin = p.sellPrice - p.costPrice;
+        const marginPct = p.sellPrice > 0 ? (margin / p.sellPrice) * 100 : 0;
+        const daysToExpiry = p.expiryDate ? Math.ceil((new Date(p.expiryDate) - today) / 86400000) : 999;
+
+        if (daysToExpiry <= 45) {
+          const discPct = marginPct >= 15 ? 10 : 5;
+          const estCost = (p.sellPrice * discPct / 100) * Math.min(p.stock, 10);
+          suggestions.push({
+            prodId: p.id,
+            title: `Clearance Offer: ${discPct}% Off on ${p.name}`,
+            reason: `Only ${p.stock} ${p.unit} left and expires in ${daysToExpiry} days (${p.expiryDate}).`,
+            estCost: formatINR(estCost),
+            warning: marginPct < discPct ? 'Warning: Discount exceeds unit profit margin to prevent total expiry loss.' : 'Safe margin preserved.',
+            type: 'QTY_PCT',
+            minQty: 1,
+            val: discPct
+          });
+        } else if (p.stock >= 50 && marginPct >= 15) {
+          const bogoEffectiveCost = p.costPrice;
+          const twoUnitProfit = (p.sellPrice * 2) - (p.costPrice * 3);
+          suggestions.push({
+            prodId: p.id,
+            title: `Move High Stock: Buy 2 Get 1 Free on ${p.name}`,
+            reason: `You currently hold ${p.stock} ${p.unit} in stock with a ${marginPct.toFixed(0)}% unit margin.`,
+            estCost: `${formatINR(bogoEffectiveCost)} cost per free unit`,
+            warning: twoUnitProfit < 0 ? `Caution: B2G1 results in ${formatINR(twoUnitProfit)} net loss per bundle.` : `Positive net bundle profit of ${formatINR(twoUnitProfit)}.`,
+            type: 'BOGO',
+            minQty: 2,
+            val: 1
+          });
+        }
+      });
+
+      const grid = document.getElementById('ai-scheme-suggestions-grid');
+      if (suggestions.length === 0) {
+        grid.innerHTML = `<div class="col-span-2 text-xs text-slate-300 bg-white/10 p-3 rounded-xl">Inventory looks well-balanced! Add more stock or products with expiry dates to generate targeted AI offers.</div>`;
+        return;
+      }
+
+      grid.innerHTML = suggestions.slice(0, 4).map((s, idx) => `
+        <div class="bg-white/10 border border-white/15 rounded-xl p-3.5 space-y-2">
+          <div class="font-bold text-sm text-emerald-300">${s.title}</div>
+          <p class="text-xs text-slate-200">${s.reason}</p>
+          <div class="text-[11px] text-amber-200">Est. Promo Cost: ${s.estCost} • ${s.warning}</div>
+          <button onclick="approveAiScheme('${s.prodId}', '${s.title.replace(/'/g, '')}', '${s.type}', ${s.minQty}, ${s.val})" class="px-3 py-1.5 bg-emerald-500 hover:bg-emerald-400 text-navy-950 font-extrabold rounded-lg text-xs">
+            Approve & Activate Offer
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function approveAiScheme(prodId, title, type, minQty, val) {
+      if (!confirm(`Activate "${title}" in your POS billing system?`)) return;
+      const sdb = getShopDB();
+      sdb.schemes.unshift({
+        id: 'SCH-' + Date.now(),
+        name: title,
+        type,
+        targetProductId: prodId,
+        minQty,
+        value: val,
+        maxDiscount: 500,
+        startDate: getISODateIST(0),
+        endDate: getISODateIST(15),
+        active: true
+      });
+      commitShopDB(sdb);
+      logAudit('AI Scheme Approved', title);
+      refreshAllViews();
+    }
+
+    /*************************************************************************
+     * PURCHASES & SUPPLIERS
+     *************************************************************************/
+    function renderPurchasesPage() {
+      const sdb = getShopDB();
+      document.getElementById('pur-supplier').innerHTML = sdb.suppliers.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+      document.getElementById('pur-item-select').innerHTML = sdb.products.filter(p => !p.archived).map(p => `<option value="${p.id}">${p.name} (Buy: ₹${p.costPrice})</option>`).join('');
+
+      document.getElementById('suppliers-list').innerHTML = sdb.suppliers.map(s => `
+        <div class="p-2.5 rounded-xl border border-slate-200 flex items-center justify-between text-xs">
+          <div>
+            <div class="font-bold text-navy-900">${s.name}</div>
+            <div class="text-slate-500">${s.phone || 'No Phone'} • GST: ${s.gstin || 'N/A'}</div>
+          </div>
+          <div class="text-right">
+            <div class="font-bold ${s.balance > 0 ? 'text-rose-600' : 'text-emerald-600'}">Due: ${formatINR(s.balance)}</div>
+            ${s.balance > 0 ? `<button onclick="settleSupplierBalance('${s.id}')" class="text-[11px] underline text-navy-800 font-semibold">Pay Due</button>` : ''}
+          </div>
+        </div>
+      `).join('');
+
+      document.getElementById('purchases-history-body').innerHTML = sdb.purchases.map(po => `
+        <tr>
+          <td class="p-3">${po.dateISO}</td>
+          <td class="p-3 font-mono font-bold">${po.id} (${po.invoiceNo || '-'})</td>
+          <td class="p-3">${po.supplierName}</td>
+          <td class="p-3">${po.items.map(i => `${i.name} x${i.qty}`).join(', ')}</td>
+          <td class="p-3 font-bold">${formatINR(po.totalAmount)}</td>
+          <td class="p-3 text-emerald-700">${formatINR(po.paidAmount)}</td>
+          <td class="p-3 font-bold ${po.balanceDue > 0 ? 'text-rose-600' : ''}">${formatINR(po.balanceDue)}</td>
+        </tr>
+      `).join('');
+    }
+
+    function addNewSupplier() {
+      const name = document.getElementById('sup-name').value.trim();
+      if (!name) return alert('Enter supplier name.');
+      const sdb = getShopDB();
+      sdb.suppliers.unshift({
+        id: 'SUP-' + Date.now(),
+        name,
+        phone: document.getElementById('sup-phone').value.trim(),
+        gstin: document.getElementById('sup-gst').value.trim(),
+        balance: 0
+      });
+      commitShopDB(sdb);
+      ['sup-name','sup-phone','sup-gst'].forEach(id => document.getElementById(id).value = '');
+      refreshAllViews();
+    }
+
+    function settleSupplierBalance(supId) {
+      const amt = parseFloat(prompt('Enter payment amount to supplier (₹):') || '0');
+      if (amt <= 0) return;
+      const sdb = getShopDB();
+      const sup = sdb.suppliers.find(s => s.id === supId);
+      if (sup) {
+        sup.balance = Math.max(0, sup.balance - amt);
+        commitShopDB(sdb);
+        logAudit('Supplier Payment', `Paid ${formatINR(amt)} to ${sup.name}`);
+        refreshAllViews();
+      }
+    }
+
+    function addPurchaseDraftItem() {
+      const sdb = getShopDB();
+      const prodId = document.getElementById('pur-item-select').value;
+      const prod = sdb.products.find(p => p.id === prodId);
+      if (!prod) return;
+      const qty = parseInt(document.getElementById('pur-item-qty').value || '1', 10);
+      const rate = parseFloat(document.getElementById('pur-item-rate').value) || prod.costPrice;
+      purchaseDraftItems.push({ productId: prod.id, name: prod.name, qty, rate, total: qty * rate });
+      renderPurchaseDraft();
+    }
+
+    function renderPurchaseDraft() {
+      const total = purchaseDraftItems.reduce((a, b) => a + b.total, 0);
+      document.getElementById('pur-draft-total').textContent = formatINR(total);
+      document.getElementById('pur-paid').value = total;
+      document.getElementById('pur-draft-list').innerHTML = purchaseDraftItems.map((i, idx) => `
+        <div class="py-1.5 flex justify-between items-center">
+          <span>${i.name} — ${i.qty} × ${formatINR(i.rate)}</span>
+          <div class="flex items-center gap-2">
+            <strong>${formatINR(i.total)}</strong>
+            <button onclick="purchaseDraftItems.splice(${idx}, 1); renderPurchaseDraft()" class="text-rose-600 font-bold">×</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function confirmPurchaseOrder() {
+      if (purchaseDraftItems.length === 0) return alert('Add items to the purchase list first.');
+      const sdb = getShopDB();
+      const supId = document.getElementById('pur-supplier').value;
+      const sup = sdb.suppliers.find(s => s.id === supId);
+      const totalAmount = purchaseDraftItems.reduce((a, b) => a + b.total, 0);
+      const paidAmount = parseFloat(document.getElementById('pur-paid').value || '0');
+      const balanceDue = Math.max(0, totalAmount - paidAmount);
+      const poId = 'PO-' + (501 + sdb.purchases.length);
+
+      purchaseDraftItems.forEach(item => {
+        const prod = sdb.products.find(p => p.id === item.productId);
+        if (prod) {
+          const prevStock = prod.stock;
+          prod.stock += item.qty;
+          prod.costPrice = item.rate; // Update latest purchase cost
+          sdb.stockMovements.unshift({
+            id: 'MOV-' + Date.now() + '-' + prod.id,
+            timestamp: getISTDateTimeString(),
+            productId: prod.id,
+            productName: prod.name,
+            type: 'Purchase',
+            added: item.qty,
+            removed: 0,
+            prevStock,
+            newStock: prod.stock,
+            ref: poId,
+            user: currentUser.name
+          });
+        }
+      });
+
+      if (sup) sup.balance += balanceDue;
+
+      sdb.purchases.unshift({
+        id: poId,
+        dateISO: getISODateIST(0),
+        invoiceNo: document.getElementById('pur-invoice').value.trim() || poId,
+        supplierId: sup ? sup.id : '',
+        supplierName: sup ? sup.name : 'Direct Supplier',
+        items: [...purchaseDraftItems],
+        totalAmount,
+        paidAmount,
+        balanceDue
+      });
+
+      commitShopDB(sdb);
+      logAudit('Purchase Confirmed', `${poId} • ${formatINR(totalAmount)}`);
+      purchaseDraftItems = [];
+      renderPurchaseDraft();
+      refreshAllViews();
+    }
+
+    /*************************************************************************
+     * CUSTOMERS & KHATA (CREDIT MANAGEMENT)
+     *************************************************************************/
+    function addNewCustomer() {
+      const name = document.getElementById('cust-name').value.trim();
+      const phone = document.getElementById('cust-phone').value.trim();
+      if (!name || !phone) return alert('Enter Customer Name and Mobile Number.');
+      const sdb = getShopDB();
+      sdb.customers.unshift({
+        id: 'CUST-' + Date.now(),
+        name,
+        phone,
+        totalSpent: 0,
+        creditBalance: 0,
+        loyaltyPoints: 0,
+        notes: document.getElementById('cust-notes').value.trim()
+      });
+      commitShopDB(sdb);
+      ['cust-name','cust-phone','cust-notes'].forEach(id => document.getElementById(id).value = '');
+      refreshAllViews();
+    }
+
+    function recordCustomerCreditPayment(custId) {
+      const amt = parseFloat(prompt('Enter Udhaar / Credit Payment received (₹):') || '0');
+      if (amt <= 0) return;
+      const sdb = getShopDB();
+      const cust = sdb.customers.find(c => c.id === custId);
+      if (cust) {
+        cust.creditBalance = Math.max(0, cust.creditBalance - amt);
+        commitShopDB(sdb);
+        logAudit('Customer Credit Received', `${cust.name} paid ${formatINR(amt)}`);
+        refreshAllViews();
+      }
+    }
+
+    function renderCustomersList() {
+      const sdb = getShopDB();
+      const q = (document.getElementById('cust-search').value || '').toLowerCase();
+      const filtered = sdb.customers.filter(c => !q || c.name.toLowerCase().includes(q) || c.phone.includes(q));
+
+      document.getElementById('customers-list').innerHTML = filtered.map(c => `
+        <div class="p-3.5 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="font-bold text-sm text-navy-900">${c.name} <span class="text-xs font-normal text-slate-500">(${c.phone})</span></div>
+            <div class="text-xs text-slate-500">Total Spent: <strong>${formatINR(c.totalSpent)}</strong> • Loyalty: <strong>${c.loyaltyPoints} pts</strong></div>
+            ${c.notes ? `<div class="text-[11px] text-slate-400 mt-0.5">${c.notes}</div>` : ''}
+          </div>
+          <div class="text-right">
+            <div class="text-xs font-bold ${c.creditBalance > 0 ? 'text-rose-600' : 'text-emerald-600'}">
+              Credit Due: ${formatINR(c.creditBalance)}
+            </div>
+            ${c.creditBalance > 0 ? `<button onclick="recordCustomerCreditPayment('${c.id}')" class="mt-1 px-2.5 py-1 bg-emerald-600 text-white rounded-lg text-[11px] font-bold">Receive Payment</button>` : ''}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    /*************************************************************************
+     * RETURNS & REFUNDS
+     *************************************************************************/
+    function renderReturnsPage() {
+      const sdb = getShopDB();
+      const select = document.getElementById('ret-bill-select');
+      const prev = select.value;
+      select.innerHTML = '<option value="">-- Select Past Bill Number --</option>' +
+        sdb.sales.map(s => `<option value="${s.id}">${s.id} • ${s.customerName} • ${formatINR(s.grandTotal)} (${s.dateISO})</option>`).join('');
+      select.value = prev;
+
+      document.getElementById('returns-history-list').innerHTML = sdb.returns.length === 0
+        ? '<div class="text-slate-400">No returns processed yet.</div>'
+        : sdb.returns.map(r => `
+          <div class="py-2 flex justify-between items-center">
+            <div>
+              <strong>${r.id}</strong> (Ref: ${r.billId}) • ${r.items.map(i => `${i.name} x${i.qty}`).join(', ')}
+              <div class="text-slate-500">Reason: ${r.reason} • Mode: ${r.mode}</div>
+            </div>
+            <div class="font-bold text-rose-600">-${formatINR(r.refundAmount)}</div>
+          </div>
+        `).join('');
+    }
+
+    function loadBillForReturn() {
+      const billId = document.getElementById('ret-bill-select').value;
+      const container = document.getElementById('ret-bill-items-container');
+      if (!billId) { container.classList.add('hidden'); return; }
+
+      const sdb = getShopDB();
+      const bill = sdb.sales.find(s => s.id === billId);
+      if (!bill) return;
+
+      container.classList.remove('hidden');
+      document.getElementById('ret-items-list').innerHTML = bill.items.map((item, idx) => `
+        <div class="py-2 flex items-center justify-between text-xs">
+          <div>
+            <div class="font-bold text-navy-900">${item.name}</div>
+            <div class="text-slate-500">Purchased Qty: ${item.qty} @ ${formatINR(item.sellPrice)}</div>
+          </div>
+          <div class="flex items-center gap-2">
+            <label>Return Qty:</label>
+            <input type="number" id="ret-qty-${idx}" min="0" max="${item.qty}" value="0" class="w-16 px-2 py-1 rounded border border-slate-300 text-center font-bold" />
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function processCustomerReturn() {
+      const billId = document.getElementById('ret-bill-select').value;
+      const sdb = getShopDB();
+      const bill = sdb.sales.find(s => s.id === billId);
+      if (!bill) return;
+
+      const returnItems = [];
+      let refundAmount = 0;
+
+      for (let i = 0; i < bill.items.length; i++) {
+        const qty = parseInt(document.getElementById(`ret-qty-${i}`).value || '0', 10);
+        if (qty < 0 || qty > bill.items[i].qty) {
+          return alert(`Return quantity for ${bill.items[i].name} cannot exceed ${bill.items[i].qty}.`);
+        }
+        if (qty > 0) {
+          returnItems.push({ ...bill.items[i], qty });
+          refundAmount += bill.items[i].sellPrice * qty;
+        }
+      }
+
+      if (returnItems.length === 0) return alert('Select at least 1 item quantity to return.');
+      const restock = document.getElementById('ret-restock').checked;
+      const reason = document.getElementById('ret-reason').value.trim() || 'Customer Return';
+      const mode = document.getElementById('ret-mode').value;
+      const retId = 'RET-' + (101 + sdb.returns.length);
+
+      if (restock) {
+        returnItems.forEach(item => {
+          const prod = sdb.products.find(p => p.id === item.productId);
+          if (prod) {
+            const prev = prod.stock;
+            prod.stock += item.qty;
+            sdb.stockMovements.unshift({
+              id: 'MOV-' + Date.now() + '-' + prod.id,
+              timestamp: getISTDateTimeString(),
+              productId: prod.id,
+              productName: prod.name,
+              type: 'Customer Return',
+              added: item.qty,
+              removed: 0,
+              prevStock: prev,
+              newStock: prod.stock,
+              ref: retId,
+              user: currentUser.name
+            });
+          }
+        });
+      }
+
+      if (mode.includes('Store Credit') && bill.customerId) {
+        const cust = sdb.customers.find(c => c.id === bill.customerId);
+        if (cust) cust.creditBalance = Math.max(0, cust.creditBalance - refundAmount);
+      }
+
+      sdb.returns.unshift({
+        id: retId,
+        billId: bill.id,
+        dateISO: getISODateIST(0),
+        items: returnItems,
+        refundAmount,
+        reason,
+        mode
+      });
+
+      commitShopDB(sdb);
+      logAudit('Customer Return', `${retId} against ${bill.id} • Refund: ${formatINR(refundAmount)}`);
+      document.getElementById('ret-bill-select').value = '';
+      document.getElementById('ret-bill-items-container').classList.add('hidden');
+      refreshAllViews();
+    }
+
+    /*************************************************************************
+     * FINANCIAL REPORTS (TRUE COGS GROSS PROFIT VS NET PROFIT) & EXPENSES
+     *************************************************************************/
+    function addShopExpense() {
+      const amount = parseFloat(document.getElementById('exp-amount').value || '0');
+      if (amount <= 0) return alert('Enter valid expense amount.');
+      const sdb = getShopDB();
+      sdb.expenses.unshift({
+        id: 'EXP-' + Date.now(),
+        dateISO: getISODateIST(0),
+        category: document.getElementById('exp-category').value,
+        amount,
+        note: document.getElementById('exp-note').value.trim()
+      });
+      commitShopDB(sdb);
+      logAudit('Expense Recorded', `${document.getElementById('exp-category').value}: ${formatINR(amount)}`);
+      document.getElementById('exp-amount').value = '';
+      document.getElementById('exp-note').value = '';
+      refreshAllViews();
+    }
+
+    function renderReportsPage() {
+      const sdb = getShopDB();
+      const totalSales = sdb.sales.reduce((a, b) => a + b.grandTotal, 0);
+      const totalReturns = sdb.returns.reduce((a, b) => a + b.refundAmount, 0);
+      const netRevenue = totalSales - totalReturns;
+      const totalCOGS = sdb.sales.reduce((a, b) => a + (b.cogsTotal || 0), 0);
+      const grossProfit = netRevenue - totalCOGS;
+      const totalExpenses = sdb.expenses.reduce((a, b) => a + b.amount, 0);
+      const netProfit = grossProfit - totalExpenses;
+
+      document.getElementById('financial-report-cards').innerHTML = `
+        <div class="bg-white p-4 rounded-2xl border border-slate-200">
+          <div class="text-xs text-slate-500 font-semibold">Net Sales Revenue</div>
+          <div class="text-xl font-extrabold text-navy-900 mt-1">${formatINR(netRevenue)}</div>
+          <div class="text-[11px] text-slate-400">After ${formatINR(totalReturns)} returns</div>
+        </div>
+        <div class="bg-white p-4 rounded-2xl border border-slate-200">
+          <div class="text-xs text-slate-500 font-semibold">Gross Profit (True COGS)</div>
+          <div class="text-xl font-extrabold text-emerald-600 mt-1">${formatINR(grossProfit)}</div>
+          <div class="text-[11px] text-slate-400">COGS: ${formatINR(totalCOGS)}</div>
+        </div>
+        <div class="bg-white p-4 rounded-2xl border border-slate-200">
+          <div class="text-xs text-slate-500 font-semibold">Operating Expenses</div>
+          <div class="text-xl font-extrabold text-rose-600 mt-1">${formatINR(totalExpenses)}</div>
+          <div class="text-[11px] text-slate-400">Rent, Power, Staff, etc.</div>
+        </div>
+        <div class="bg-navy-900 text-white p-4 rounded-2xl">
+          <div class="text-xs text-emerald-300 font-semibold">Estimated Net Profit</div>
+          <div class="text-xl font-extrabold mt-1">${formatINR(netProfit)}</div>
+          <div class="text-[11px] text-slate-300">Gross Profit − Expenses</div>
+        </div>
+      `;
+
+      document.getElementById('expenses-list').innerHTML = sdb.expenses.map(e => `
+        <div class="p-2 rounded-lg bg-slate-50 flex justify-between">
+          <span><strong>${e.category}</strong> (${e.dateISO}) ${e.note ? '- ' + e.note : ''}</span>
+          <span class="font-bold text-rose-600">${formatINR(e.amount)}</span>
+        </div>
+      `).join('');
+
+      // Payment Methods Breakdown
+      const methods = ['Cash', 'UPI', 'Card', 'Credit', 'Other'];
+      document.getElementById('report-payment-methods').innerHTML = methods.map(m => {
+        const sum = sdb.sales.filter(s => s.paymentMethod === m).reduce((a, b) => a + b.grandTotal, 0);
+        return `
+          <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-center">
+            <div class="text-[11px] font-bold text-slate-500">${m}</div>
+            <div class="text-xs font-extrabold text-navy-900 mt-0.5">${formatINR(sum)}</div>
+          </div>
+        `;
+      }).join('');
+
+      // Product-wise profit
+      const prodStats = {};
+      sdb.sales.forEach(s => {
+        s.items.forEach(i => {
+          if (!prodStats[i.name]) prodStats[i.name] = { qty: 0, rev: 0, cogs: 0 };
+          prodStats[i.name].qty += i.qty;
+          prodStats[i.name].rev += i.lineTotal;
+          prodStats[i.name].cogs += i.costPrice * i.qty;
+        });
+      });
+
+      document.getElementById('report-product-profit-body').innerHTML = Object.entries(prodStats)
+        .sort((a, b) => (b[1].rev - b[1].cogs) - (a[1].rev - a[1].cogs))
+        .map(([name, st]) => `
+          <tr>
+            <td class="p-2 font-bold text-navy-900">${name}</td>
+            <td class="p-2">${st.qty}</td>
+            <td class="p-2">${formatINR(st.rev)}</td>
+            <td class="p-2 text-slate-500">${formatINR(st.cogs)}</td>
+            <td class="p-2 font-bold text-emerald-600">${formatINR(st.rev - st.cogs)}</td>
+          </tr>
+        `).join('');
+    }
+
+    function exportFinancialReportCSV() {
+      const sdb = getShopDB();
+      const ws = XLSX.utils.json_to_sheet(sdb.sales.map(s => ({
+        BillNo: s.id, Date: s.dateISO, Customer: s.customerName, Subtotal: s.subtotal,
+        Discount: s.schemeDiscount + s.extraDiscount, GST: s.gstAmount, GrandTotal: s.grandTotal,
+        COGS: s.cogsTotal, GrossProfit: s.grandTotal - s.cogsTotal, Payment: s.paymentMethod
+      })));
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'SalesReport');
+      XLSX.writeFile(wb, `${sdb.meta.name.replace(/\s+/g, '_')}_Financial_Report.csv`);
+    }
+
+    /*************************************************************************
+     * DASHBOARD & LIVE CHARTS (100% COMPUTED FROM DATABASE)
+     *************************************************************************/
+    function renderDashboard() {
+      const sdb = getShopDB();
+      const todayISO = getISODateIST(0);
+      const today = new Date();
+      const activeProds = sdb.products.filter(p => !p.archived);
+
+      const totalProducts = activeProds.length;
+      const totalStockQty = activeProds.reduce((a, b) => a + b.stock, 0);
+      const stockPurchaseVal = activeProds.reduce((a, b) => a + (b.stock * b.costPrice), 0);
+      const stockSellingVal = activeProds.reduce((a, b) => a + (b.stock * b.sellPrice), 0);
+
+      const todaySalesList = sdb.sales.filter(s => s.dateISO === todayISO);
+      const todaySalesTotal = todaySalesList.reduce((a, b) => a + b.grandTotal, 0);
+      const todayBillsCount = todaySalesList.length;
+      const todayProfitEst = todaySalesList.reduce((a, b) => a + (b.grandTotal - (b.cogsTotal || 0)), 0);
+
+      const lowStockCount = activeProds.filter(p => p.stock > 0 && p.stock <= p.minStock).length;
+      const outOfStockCount = activeProds.filter(p => p.stock <= 0).length;
+      const expiringCount = activeProds.filter(p => p.expiryDate && ((new Date(p.expiryDate) - today) / 86400000) <= 60).length;
+
+      const kpis = [
+        { label: "Today's Sales", val: formatINR(todaySalesTotal), sub: `${todayBillsCount} bills today`, color: 'text-emerald-600' },
+        { label: "Today's Gross Profit", val: formatINR(todayProfitEst), sub: 'Actual COGS margin', color: 'text-emerald-700' },
+        { label: 'Total Products', val: totalProducts, sub: `${totalStockQty} total units`, color: 'text-navy-900' },
+        { label: 'Stock Purchase Value', val: formatINR(stockPurchaseVal), sub: `Est. Sell: ${formatINR(stockSellingVal)}`, color: 'text-navy-900' },
+        { label: 'Low-Stock Items', val: lowStockCount, sub: 'Below minimum alert', color: 'text-amber-600' },
+        { label: 'Out-of-Stock Items', val: outOfStockCount, sub: 'Immediate reorder', color: 'text-rose-600' },
+        { label: 'Expiring Soon (≤60d)', val: expiringCount, sub: 'Check FEFO queue', color: 'text-amber-700' },
+        { label: 'Customer Credit Due', val: formatINR(sdb.customers.reduce((a, b) => a + b.creditBalance, 0)), sub: 'Active Udhaar', color: 'text-indigo-700' }
+      ];
+
+      document.getElementById('dashboard-kpis').innerHTML = kpis.map(k => `
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+          <div class="text-xs font-semibold text-slate-500">${k.label}</div>
+          <div class="text-lg md:text-xl font-extrabold ${k.color} mt-1">${k.val}</div>
+          <div class="text-[11px] text-slate-400 mt-0.5">${k.sub}</div>
+        </div>
+      `).join('');
+
+      // Restock & Expiry List
+      const alertItems = activeProds.filter(p => p.stock <= p.minStock || (p.expiryDate && ((new Date(p.expiryDate) - today) / 86400000) <= 60));
+      document.getElementById('dash-restock-list').innerHTML = alertItems.length === 0
+        ? '<div class="text-xs text-slate-400">All stock levels and expiry dates healthy.</div>'
+        : alertItems.slice(0, 6).map(p => `
+          <div class="p-2.5 rounded-xl bg-slate-50 flex items-center justify-between text-xs">
+            <div>
+              <div class="font-bold text-navy-900">${p.name}</div>
+              <div class="text-slate-500">${p.stock <= 0 ? 'Out of stock' : p.stock <= p.minStock ? `Low stock: ${p.stock} ${p.unit}` : `Expires: ${p.expiryDate}`}</div>
+            </div>
+            <button onclick="navigate('purchases')" class="px-2.5 py-1 bg-navy-900 text-white rounded-lg font-bold text-[11px]">Restock</button>
+          </div>
+        `).join('');
+
+      // Best Sellers
+      const soldMap = {};
+      sdb.sales.forEach(s => s.items.forEach(i => { soldMap[i.name] = (soldMap[i.name] || 0) + i.qty; }));
+      const best = Object.entries(soldMap).sort((a, b) => b[1] - a[1]).slice(0, 5);
+      document.getElementById('dash-bestsellers-list').innerHTML = best.length === 0
+        ? '<div class="text-xs text-slate-400">No sales recorded yet.</div>'
+        : best.map(([name, qty]) => `
+          <div class="p-2.5 rounded-xl bg-slate-50 flex items-center justify-between text-xs">
+            <span class="font-bold text-navy-900">${name}</span>
+            <span class="px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded-full font-bold">${qty} sold</span>
+          </div>
+        `).join('');
+
+      // Recent Sales & Purchases
+      const recentHtml = [
+        ...sdb.sales.slice(0, 3).map(s => `<div class="p-2.5 rounded-xl bg-emerald-50/60 flex justify-between text-xs"><span><strong>Sale ${s.id}</strong> (${s.paymentMethod})</span><strong class="text-emerald-700">+${formatINR(s.grandTotal)}</strong></div>`),
+        ...sdb.purchases.slice(0, 2).map(p => `<div class="p-2.5 rounded-xl bg-blue-50/60 flex justify-between text-xs"><span><strong>Purchase ${p.id}</strong></span><strong class="text-blue-700">${formatINR(p.totalAmount)}</strong></div>`)
+      ].join('');
+      document.getElementById('dash-recent-tx').innerHTML = recentHtml || '<div class="text-xs text-slate-400">No transactions yet.</div>';
+
+      renderDashboardCharts(sdb);
+    }
+
+    function renderDashboardCharts(sdb) {
+      const labels = [];
+      const salesSeries = [];
+      const profitSeries = [];
+      for (let i = 6; i >= 0; i--) {
+        const dISO = getISODateIST(-i);
+        labels.push(dISO.slice(5));
+        const daySales = sdb.sales.filter(s => s.dateISO === dISO);
+        salesSeries.push(daySales.reduce((a, b) => a + b.grandTotal, 0));
+        profitSeries.push(daySales.reduce((a, b) => a + (b.grandTotal - (b.cogsTotal || 0)), 0));
+      }
+
+      if (dailyChart) dailyChart.destroy();
+      dailyChart = new Chart(document.getElementById('chart-daily-sales'), {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            { label: 'Sales (₹)', data: salesSeries, backgroundColor: '#0B192C', borderRadius: 6 },
+            { label: 'Gross Profit (₹)', data: profitSeries, backgroundColor: '#10B981', borderRadius: 6 }
+          ]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { font: { size: 11 } } } } }
+      });
+
+      const catTotals = {};
+      sdb.products.filter(p => !p.archived).forEach(p => {
+        catTotals[p.category] = (catTotals[p.category] || 0) + (p.stock * p.sellPrice);
+      });
+
+      if (monthlyChart) monthlyChart.destroy();
+      monthlyChart = new Chart(document.getElementById('chart-monthly-stock'), {
+        type: 'doughnut',
+        data: {
+          labels: Object.keys(catTotals),
+          datasets: [{
+            data: Object.values(catTotals),
+            backgroundColor: ['#0B192C', '#10B981', '#059669', '#3B82F6', '#F59E0B', '#6366F1']
+          }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right', labels: { font: { size: 11 } } } } }
+      });
+    }
+
+    /*************************************************************************
+     * CONVERSATIONAL PARADISE AI ASSISTANT (GROUNDED IN LIVE SHOP DATABASE)
+     *************************************************************************/
+    function initAiWelcomeMessage() {
+      const box = document.getElementById('ai-chat-messages');
+      if (box.children.length > 0) return;
+      appendAiBubble('ai', 'Namaste! I am your Paradise AI Business Assistant. Ask me anything about your stock levels, today's sales, profit, expiring batches, customer udhaar, or scheme ideas.');
+    }
+
+    function askAiQuick(q) {
+      document.getElementById('ai-chat-input').value = q;
+      sendAiMessage();
+    }
+
+    function appendAiBubble(sender, html) {
+      const box = document.getElementById('ai-chat-messages');
+      const div = document.createElement('div');
+      div.className = sender === 'user'
+        ? 'ml-auto max-w-[80%] bg-navy-900 text-white px-4 py-2.5 rounded-2xl rounded-br-sm text-xs md:text-sm'
+        : 'mr-auto max-w-[85%] bg-slate-100 text-slate-800 px-4 py-3 rounded-2xl rounded-bl-sm text-xs md:text-sm space-y-2 border border-slate-200';
+      div.innerHTML = html;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function sendAiMessage() {
+      const input = document.getElementById('ai-chat-input');
+      const q = input.value.trim();
+      if (!q) return;
+      input.value = '';
+      appendAiBubble('user', q);
+
+      const sdb = getShopDB();
+      const lower = q.toLowerCase();
+      const activeProds = sdb.products.filter(p => !p.archived);
+      const todayISO = getISODateIST(0);
+
+      // Check if asking about a specific product
+      const matchedProduct = activeProds.find(p => lower.includes(p.name.toLowerCase()) || (p.brand && lower.includes(p.brand.toLowerCase())));
+
+      if (matchedProduct && (lower.includes('left') || lower.includes('stock') || lower.includes('how many') || lower.includes('price'))) {
+        appendAiBubble('ai', `<strong>${matchedProduct.name}</strong> (${matchedProduct.variant || matchedProduct.unit}):<br>• Available Stock: <strong>${matchedProduct.stock} ${matchedProduct.unit}</strong><br>• Selling Price: <strong>${formatINR(matchedProduct.sellPrice)}</strong> (Buy: ${formatINR(matchedProduct.costPrice)})<br>• Expiry: ${matchedProduct.expiryDate || 'N/A'}`);
+        return;
+      }
+
+      if (lower.includes('out of stock') || lower.includes('reorder') || lower.includes('low stock')) {
+        const lowOrOut = activeProds.filter(p => p.stock <= p.minStock);
+        if (lowOrOut.length === 0) {
+          appendAiBubble('ai', 'Great news — zero products are currently out of stock or below minimum alert levels.');
+        } else {
+          const list = lowOrOut.map(p => `• <strong>${p.name}</strong>: ${p.stock} ${p.unit} left (Min alert: ${p.minStock})`).join('<br>');
+          appendAiBubble('ai', `Here are the products needing reorder:<br>${list}<br><button onclick="navigate('purchases')" class="mt-2 px-3 py-1 bg-emerald-600 text-white rounded-lg text-xs font-bold">Open Purchase Entry</button>`);
+        }
+        return;
+      }
+
+      if (lower.includes('today') || lower.includes('sales')) {
+        const todaySales = sdb.sales.filter(s => s.dateISO === todayISO);
+        const rev = todaySales.reduce((a, b) => a + b.grandTotal, 0);
+        const profit = todaySales.reduce((a, b) => a + (b.grandTotal - (b.cogsTotal || 0)), 0);
+        appendAiBubble('ai', `<strong>Today's Summary (${getISTDateString()}):</strong><br>• Total Bills: <strong>${todaySales.length}</strong><br>• Total Sales Revenue: <strong>${formatINR(rev)}</strong><br>• Estimated Gross Profit (COGS): <strong>${formatINR(profit)}</strong>`);
+        return;
+      }
+
+      if (lower.includes('owe') || lower.includes('credit') || lower.includes('udhaar')) {
+        const debtors = sdb.customers.filter(c => c.creditBalance > 0);
+        const totalDue = debtors.reduce((a, b) => a + b.creditBalance, 0);
+        const lines = debtors.map(c => `• ${c.name} (${c.phone}): <strong>${formatINR(c.creditBalance)}</strong>`).join('<br>');
+        appendAiBubble('ai', `Total Customer Credit (Udhaar) Outstanding: <strong>${formatINR(totalDue)}</strong><br>${lines || 'No pending customer credit.'}`);
+        return;
+      }
+
+      if (lower.includes('expir')) {
+        const today = new Date();
+        const exp = activeProds.filter(p => p.expiryDate && ((new Date(p.expiryDate) - today) / 86400000) <= 60);
+        appendAiBubble('ai', exp.length === 0
+          ? 'No products are expiring within the next 60 days.'
+          : `Products expiring within 60 days:<br>` + exp.map(p => `• <strong>${p.name}</strong> — Expires ${p.expiryDate} (${p.stock} ${p.unit} left)`).join('<br>'));
+        return;
+      }
+
+      if (lower.includes('profit')) {
+        const prodProfit = {};
+        sdb.sales.forEach(s => s.items.forEach(i => {
+          prodProfit[i.name] = (prodProfit[i.name] || 0) + (i.lineTotal - i.costPrice * i.qty);
+        }));
+        const top = Object.entries(prodProfit).sort((a, b) => b[1] - a[1]).slice(0, 5);
+        appendAiBubble('ai', top.length === 0
+          ? 'Complete a few sales in POS to see product-wise profit rankings.'
+          : 'Top Profit-Making Products:<br>' + top.map(([n, pr]) => `• <strong>${n}</strong>: ${formatINR(pr)} gross profit`).join('<br>'));
+        return;
+      }
+
+      if (lower.includes('scheme') || lower.includes('offer') || lower.includes('slow')) {
+        const highStock = activeProds.filter(p => p.stock >= 40);
+        appendAiBubble('ai', `Based on your current inventory, you have ${highStock.length} high-stock items (${highStock.map(p => p.name).join(', ') || 'none'}).<br><button onclick="navigate('schemes')" class="mt-2 px-3 py-1 bg-navy-900 text-white rounded-lg text-xs font-bold">Review AI Scheme Suggestions</button>`);
+        return;
+      }
+
+      appendAiBubble('ai', `I checked your live database (${activeProds.length} active products, ${sdb.sales.length} bills recorded). Try asking about a specific product's stock, today's sales, reorder list, customer credit, expiring batches, or scheme suggestions!`);
+    }
+
+    /*************************************************************************
+     * NOTIFICATIONS & SETTINGS
+     *************************************************************************/
+    function renderNotifications() {
+      const sdb = getShopDB();
+      const today = new Date();
+      const alerts = [];
+
+      sdb.products.filter(p => !p.archived).forEach(p => {
+        if (p.stock <= 0) alerts.push({ type: 'rose', text: `Out of Stock: ${p.name} (0 ${p.unit})` });
+        else if (p.stock <= p.minStock) alerts.push({ type: 'amber', text: `Low Stock: ${p.name} (${p.stock} ${p.unit} left)` });
+
+        if (p.expiryDate) {
+          const days = Math.ceil((new Date(p.expiryDate) - today) / 86400000);
+          if (days <= 45) alerts.push({ type: 'amber', text: `Expiry Alert: ${p.name} expires in ${days} days (${p.expiryDate})` });
+        }
+      });
+
+      sdb.suppliers.filter(s => s.balance > 0).forEach(s => {
+        alerts.push({ type: 'blue', text: `Supplier Payment Due: ${formatINR(s.balance)} to ${s.name}` });
+      });
+
+      const badge = document.getElementById('notif-badge');
+      if (alerts.length > 0) {
+        badge.classList.remove('hidden');
+        badge.textContent = alerts.length;
+      } else {
+        badge.classList.add('hidden');
+      }
+
+      document.getElementById('notifications-list').innerHTML = alerts.length === 0
+        ? '<div class="text-xs text-slate-400 text-center py-6">No urgent alerts right now.</div>'
+        : alerts.map(a => `
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-medium text-slate-800">
+            ${a.text}
+          </div>
+        `).join('');
+    }
+
+    function toggleNotificationsDrawer() {
+      document.getElementById('notifications-drawer').classList.toggle('hidden');
+    }
+
+    function renderSettingsPage() {
+      const sdb = getShopDB();
+      document.getElementById('audit-logs-list').innerHTML = sdb.auditLogs.map(a => `
+        <div class="py-2 flex justify-between gap-2">
+          <div><strong>${a.action}:</strong> ${a.details}</div>
+          <div class="text-slate-400 shrink-0">${a.user} (${a.role}) • ${a.timestamp}</div>
+        </div>
+      `).join('');
+    }
+
+    function downloadFullShopBackup() {
+      const sdb = getShopDB();
+      const blob = new Blob([JSON.stringify(sdb, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${sdb.meta.name.replace(/\s+/g, '_')}_Backup.json`;
+      a.click();
+    }
+
+    // Live Asia/Kolkata Clock
+    setInterval(() => {
+      const el = document.getElementById('ist-clock');
+      if (el) el.textContent = getISTDateTimeString() + ' • IST';
+    }, 1000);
+
+    // Boot
+    window.addEventListener('DOMContentLoaded', () => {
+      initAuthScreen();
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
